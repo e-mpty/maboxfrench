@@ -1,0 +1,73 @@
+import argon2 from 'argon2';
+import jwt from 'jsonwebtoken';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { env } from '../config/env.js';
+import { User } from '../models/user.js';
+import { RefreshSession } from '../models/refresh-session.js';
+import { PasswordReset } from '../models/password-reset.js';
+import { sendAdminPasswordResetEmail } from './email-service.js';
+import { HttpError } from '../utils/http-error.js';
+
+export async function authenticate(email, password) {
+  const user = await User.findOne({ email: email.toLowerCase(), archivedAt: null }).select('+passwordHash +tokenVersion');
+  if (!user || user.status !== 'active' || !(await argon2.verify(user.passwordHash, password))) {
+    throw new HttpError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect');
+  }
+  return issueTokens(user);
+}
+
+export async function issueTokens(user) {
+  const claims = { sub: user.id, role: user.role, ver: user.tokenVersion };
+  const accessToken = jwt.sign(claims, env.JWT_ACCESS_SECRET, { expiresIn: env.JWT_ACCESS_TTL, issuer: 'maboxfrench-api', audience: 'maboxfrench-client' });
+  const jti = randomUUID();
+  const refreshToken = jwt.sign({ ...claims, typ: 'refresh', jti }, env.JWT_REFRESH_SECRET, { expiresIn: env.JWT_REFRESH_TTL, issuer: 'maboxfrench-api', audience: 'maboxfrench-client' });
+  await RefreshSession.create({ user: user._id, jti, expiresAt: new Date(jwt.decode(refreshToken).exp * 1000) });
+  return { accessToken, refreshToken, tokenType: 'Bearer', expiresIn: env.JWT_ACCESS_TTL, role: user.role, mustChangePassword: user.mustChangePassword };
+}
+
+export async function rotateRefreshToken(token) {
+  let claims;
+  try { claims = jwt.verify(token, env.JWT_REFRESH_SECRET, { issuer: 'maboxfrench-api', audience: 'maboxfrench-client' }); }
+  catch { throw new HttpError(401, 'INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired'); }
+  if (claims.typ !== 'refresh') throw new HttpError(401, 'INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired');
+  const user = await User.findById(claims.sub).select('+tokenVersion');
+  if (!user || user.status !== 'active' || user.tokenVersion !== claims.ver) throw new HttpError(401, 'INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired');
+  const session = await RefreshSession.findOneAndUpdate({ jti: claims.jti, user: user._id, revokedAt: null, expiresAt: { $gt: new Date() } }, { $set: { revokedAt: new Date() } }, { new: true });
+  if (!session) throw new HttpError(401, 'INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired');
+  return issueTokens(user);
+}
+
+export async function requestAdminPasswordReset(email) {
+  if (!env.RESEND_API_KEY || !env.RESEND_FROM_EMAIL || !env.ADMIN_RESET_URL) throw new HttpError(503, 'PASSWORD_RECOVERY_UNAVAILABLE', 'Administrator password recovery is not configured');
+  const user = await User.findOne({ email: email.toLowerCase(), role: 'admin', status: 'active' });
+  if (!user) return;
+  const rawToken = randomBytes(32).toString('base64url');
+  const tokenHash = createHash('sha256').update(rawToken).digest('hex');
+  const expiresAt = new Date(Date.now() + 15 * 60_000);
+  const reset = await PasswordReset.create({ user: user._id, tokenHash, expiresAt });
+  const resetUrl = new URL(env.ADMIN_RESET_URL);
+  resetUrl.searchParams.set('token', rawToken);
+  try {
+    await sendAdminPasswordResetEmail(user.email, resetUrl.toString());
+  } catch (error) {
+    await PasswordReset.deleteOne({ _id: reset._id });
+    console.error('Administrator password recovery email could not be delivered', { code: error.code });
+  }
+}
+
+export async function consumeAdminPasswordReset(rawToken, newPassword) {
+  const tokenHash = createHash('sha256').update(rawToken).digest('hex');
+  const session = await User.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const reset = await PasswordReset.findOneAndUpdate({ tokenHash, expiresAt: { $gt: new Date() }, consumedAt: null }, { $set: { consumedAt: new Date() } }, { new: true, session });
+      if (!reset) throw new HttpError(400, 'INVALID_RESET_TOKEN', 'Reset token is invalid or expired');
+      const user = await User.findOne({ _id: reset.user, role: 'admin', status: 'active' }).select('+tokenVersion').session(session);
+      if (!user) throw new HttpError(400, 'INVALID_RESET_TOKEN', 'Reset token is invalid or expired');
+      user.passwordHash = await argon2.hash(newPassword, { type: argon2.argon2id });
+      user.tokenVersion += 1;
+      await user.save({ session });
+      await PasswordReset.deleteMany({ user: user._id }).session(session);
+    });
+  } finally { await session.endSession(); }
+}
