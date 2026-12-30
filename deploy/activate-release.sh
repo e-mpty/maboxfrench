@@ -34,7 +34,7 @@ elif ! grep -q 'server_name maboxfrench.in;' /etc/nginx/sites-available/maboxfre
 fi
 
 chown -R mabox:www-data "$release"
-runuser -u mabox -- env PATH=/usr/local/bin:/usr/bin:/bin npm ci --omit=dev --prefix "$release"
+runuser -u mabox -- env PATH=/usr/local/bin:/usr/bin:/bin sh -c 'cd "$1" && npm ci --omit=dev' sh "$release"
 ln -sfn "$base/shared/.env" "$release/.env"
 ln -sfn "$release" "$base/current.next"
 mv -Tf "$base/current.next" "$base/current"
