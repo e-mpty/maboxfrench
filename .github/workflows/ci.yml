@@ -5,6 +5,7 @@ on:
     branches: [main, master]
   pull_request:
     branches: [main, master]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -50,7 +51,7 @@ jobs:
 
   deploy:
     name: Deploy to Mabox VPS
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.VPS_DEPLOY_ENABLED == 'true'
+    if: vars.VPS_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/master' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
     needs: [backend, frontend]
     runs-on: ubuntu-latest
     steps:

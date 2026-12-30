@@ -8,8 +8,9 @@ proxies `/api/` and health endpoints to `127.0.0.1:3000`.
 
 ## GitHub Actions setup
 
-The `deploy` job runs after CI on pushes to `master` when the repository
-variable `VPS_DEPLOY_ENABLED` is set to `true`. Add these repository Actions
+The `deploy` job runs after CI on pushes to `master`, or when manually started
+from GitHub Actions, after the repository variable `VPS_DEPLOY_ENABLED` is set
+to `true`. Add these repository Actions
 secrets without putting their values in source control:
 
 - `VPS_SSH_KEY`: a deployment private key authorized for the VPS. Keep it in
@@ -43,7 +44,8 @@ Do not change DNS until the new server passes the staging health checks.
 
 ## Manual future deployment
 
-After CI and the repository secrets are configured, push to `master` to deploy.
+After CI and the repository secrets are configured, push to `master` or run the
+`CI` workflow manually on `master` to deploy.
 For a manual server-side restart after an environment-only change:
 
 ```sh
