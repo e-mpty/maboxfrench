@@ -43,9 +43,10 @@ mv -Tf "$base/current.next" "$base/current"
 if [[ ! -f /etc/systemd/system/pm2-mabox.service ]]; then
   env PATH=/usr/local/bin:/usr/bin:/bin pm2 startup systemd -u mabox --hp /var/lib/mabox --service-name pm2-mabox >/dev/null
 fi
+systemctl enable nginx pm2-mabox
+systemctl start pm2-mabox
 runuser -u mabox -- env PATH=/usr/local/bin:/usr/bin:/bin PM2_HOME=/var/lib/mabox/.pm2 pm2 startOrReload "$base/current/ecosystem.config.cjs" --env production --update-env
 runuser -u mabox -- env PATH=/usr/local/bin:/usr/bin:/bin PM2_HOME=/var/lib/mabox/.pm2 pm2 save
-systemctl enable nginx pm2-mabox
 nginx -t
 systemctl reload nginx
 if [[ ! -e /etc/logrotate.d/maboxfrench ]]; then
