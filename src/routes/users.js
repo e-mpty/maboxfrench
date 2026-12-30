@@ -2,10 +2,11 @@ import { Router } from 'express';
 import argon2 from 'argon2';
 import { z } from 'zod';
 import { User } from '../models/user.js';
-import { Batch, Enrollment } from '../models/institute.js';
+import { Enrollment } from '../models/institute.js';
 import { AuditLog } from '../models/audit-log.js';
 import { authenticateRequest, requireRoles } from '../middleware/authenticate.js';
 import { HttpError } from '../utils/http-error.js';
+import { resolveBatchIdentifier } from '../services/institute-service.js';
 
 export const usersRouter = Router();
 usersRouter.use(authenticateRequest);
@@ -16,13 +17,14 @@ const safeUser = user => { const value = user.toObject ? user.toObject() : user;
 
 usersRouter.post('/', admin, async (req, res, next) => {
   try {
-    const body = z.object({ firstName: z.string().trim().min(1).max(100), lastName: z.string().trim().min(1).max(100), email: z.email().max(254), phone: z.string().max(32).optional(), password: z.string().min(12).max(128), role: z.enum(['student', 'teacher']), currentLevel: level.optional(), currentBatch: z.string().optional() }).parse(req.body);
+    const body = z.object({ firstName: z.string().trim().min(1).max(100), lastName: z.string().trim().min(1).max(100), email: z.email().max(254), phone: z.string().max(32).optional(), password: z.string().min(12).max(128), role: z.enum(['admin', 'student', 'teacher']), currentLevel: level.optional(), currentBatch: z.string().optional() }).parse(req.body);
     if (body.role !== 'student' && (body.currentLevel || body.currentBatch)) throw new HttpError(422, 'INVALID_USER', 'Only student accounts may have a current academic assignment');
+    let batch;
     if (body.currentBatch) {
-      const batch = await Batch.findById(body.currentBatch);
+      batch = await resolveBatchIdentifier(body.currentBatch, { level: body.currentLevel });
       if (!batch || batch.status === 'archived' || (body.currentLevel && batch.level !== body.currentLevel)) throw new HttpError(422, 'INVALID_BATCH', 'Batch is unavailable or does not match the selected level');
     }
-    const user = await User.create({ firstName: body.firstName, lastName: body.lastName, email: body.email, phone: body.phone, passwordHash: await argon2.hash(body.password, { type: argon2.argon2id }), role: body.role, currentLevel: body.currentLevel, currentBatch: body.currentBatch, mustChangePassword: body.role === 'student' });
+    const user = await User.create({ firstName: body.firstName, lastName: body.lastName, email: body.email, phone: body.phone, passwordHash: await argon2.hash(body.password, { type: argon2.argon2id }), role: body.role, currentLevel: body.currentLevel, currentBatch: batch?._id, mustChangePassword: body.role === 'student' });
     await AuditLog.create({ actor: req.user.id, action: 'user.create', resourceType: 'user', resourceId: user.id, requestId: req.id, changes: { role: user.role } });
     res.status(201).json({ success: true, data: safeUser(user) });
   } catch (err) { next(err); }

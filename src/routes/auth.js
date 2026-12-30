@@ -2,33 +2,64 @@ import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import argon2 from 'argon2';
-import { authenticate, rotateRefreshToken, requestAdminPasswordReset, consumeAdminPasswordReset } from '../services/auth-service.js';
+import jwt from 'jsonwebtoken';
+import { env } from '../config/env.js';
+import { authenticate, rotateRefreshToken, revokeRefreshToken, requestAdminPasswordReset, consumeAdminPasswordReset } from '../services/auth-service.js';
 import { authenticateRequest } from '../middleware/authenticate.js';
 import { validate } from '../middleware/validate.js';
 import { User } from '../models/user.js';
 import { HttpError } from '../utils/http-error.js';
 
 export const authRouter = Router();
+const refreshCookie = 'mabox_refresh';
+const cookiePath = '/api/v1/auth';
+const cookieOptions = { httpOnly: true, secure: env.NODE_ENV === 'production', sameSite: 'lax', path: cookiePath };
+function tabCookieName(req) {
+  const id = req.get('x-auth-tab');
+  if (!id || !/^[a-f\d-]{36}$/i.test(id)) throw new HttpError(400, 'INVALID_AUTH_TAB', 'A valid tab session identifier is required');
+  return `${refreshCookie}_${id}`;
+}
+function refreshFromCookie(req, name) {
+  const raw = req.headers.cookie?.split(';').map(value => value.trim()).find(value => value.startsWith(`${name}=`));
+  if (!raw) return undefined;
+  try { return decodeURIComponent(raw.slice(name.length + 1)); } catch { return undefined; }
+}
+function setRefreshCookie(res, name, token) {
+  const decoded = jwt.decode(token);
+  res.cookie(name, token, { ...cookieOptions, expires: new Date(decoded.exp * 1000) });
+}
+function clearRefreshCookie(res, name) { if (name) res.clearCookie(name, cookieOptions); }
 const loginLimit = rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false, message: { success: false, error: { code: 'RATE_LIMITED', message: 'Too many authentication attempts' } } });
 const loginSchema = z.object({ body: z.object({ email: z.email().max(254), password: z.string().min(1).max(1024) }), params: z.object({}), query: z.object({}) });
 
 authRouter.post('/login', loginLimit, validate(loginSchema), async (req, res, next) => {
   try {
+    const cookieName = tabCookieName(req);
     const tokens = await authenticate(req.validated.body.email, req.validated.body.password);
-    res.json({ success: true, data: tokens });
+    await revokeRefreshToken(refreshFromCookie(req, cookieName));
+    setRefreshCookie(res, cookieName, tokens.refreshToken);
+    const { refreshToken, ...session } = tokens;
+    res.json({ success: true, data: session });
   } catch (err) { next(err); }
 });
 
-authRouter.post('/refresh', loginLimit, async (req, res, next) => {
+authRouter.post('/refresh', async (req, res, next) => {
   try {
-    if (typeof req.body?.refreshToken !== 'string') throw new HttpError(401, 'INVALID_REFRESH_TOKEN', 'Refresh token is required');
-    res.json({ success: true, data: await rotateRefreshToken(req.body.refreshToken) });
-  } catch (err) { next(err); }
+    const cookieName = tabCookieName(req);
+    const token = refreshFromCookie(req, cookieName);
+    if (!token) throw new HttpError(401, 'INVALID_REFRESH_TOKEN', 'Refresh token is required');
+    const tokens = await rotateRefreshToken(token);
+    setRefreshCookie(res, cookieName, tokens.refreshToken);
+    const { refreshToken, ...session } = tokens;
+    res.json({ success: true, data: session });
+  } catch (err) { try { clearRefreshCookie(res, tabCookieName(req)); } catch { /* invalid tab identifiers have no matching cookie */ } next(err); }
 });
 
 authRouter.post('/logout', authenticateRequest, async (req, res, next) => {
   try {
-    await User.updateOne({ _id: req.user.id }, { $inc: { tokenVersion: 1 } });
+    const cookieName = tabCookieName(req);
+    await revokeRefreshToken(refreshFromCookie(req, cookieName));
+    clearRefreshCookie(res, cookieName);
     res.json({ success: true, data: { loggedOut: true } });
   } catch (err) { next(err); }
 });
@@ -50,6 +81,9 @@ authRouter.post('/change-password', authenticateRequest, async (req, res, next) 
     user.mustChangePassword = false;
     user.tokenVersion += 1;
     await user.save();
+    const cookieName = tabCookieName(req);
+    await revokeRefreshToken(refreshFromCookie(req, cookieName));
+    clearRefreshCookie(res, cookieName);
     res.json({ success: true, data: { changed: true } });
   } catch (err) { next(err); }
 });

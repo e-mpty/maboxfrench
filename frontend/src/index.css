@@ -1,0 +1,264 @@
+@import 'tailwindcss';
+@plugin 'daisyui' { themes: false; }
+
+@font-face { font-family: "Space Grotesk:Regular"; src: url("https://static.figma.com/font/SpaceGrotesk_wght__1") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }
+@font-face { font-family: "Space Grotesk:Bold"; src: url("https://static.figma.com/font/SpaceGrotesk_wght__1") format("woff2"); font-style: normal; font-weight: 700; font-display: swap; }
+@font-face { font-family: "Space Mono:Regular"; src: url("https://static.figma.com/font/SpaceMono-Regular_2") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }
+@font-face { font-family: "Space Mono:Italic"; src: url("https://static.figma.com/font/SpaceMono-Italic_2") format("woff2"); font-style: italic; font-weight: 400; font-display: swap; }
+@font-face { font-family: "Staatliches:Regular"; src: url("https://static.figma.com/font/Staatliches-Regular_1") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }
+@font-face { font-family: "Stalinist One:Regular"; src: url("https://static.figma.com/font/StalinistOne-Regular_2") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }
+@font-face { font-family: "Source Sans 3:Bold"; src: url("https://static.figma.com/font/SourceSans3_wght__2") format("woff2"); font-style: normal; font-weight: 700; font-display: swap; }
+@font-face { font-family: "Lato:Bold"; src: url("https://static.figma.com/font/Lato-Bold_1") format("woff2"); font-style: normal; font-weight: 700; font-display: swap; }
+@font-face { font-family: "Space Mono:Bold"; src: url("https://static.figma.com/font/SpaceMono-Bold_2") format("woff2"); font-style: normal; font-weight: 700; font-display: swap; }
+@font-face { font-family: "Inter:Regular"; src: url("https://static.figma.com/font/Inter_1") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }
+
+@keyframes page-arrive {
+  from { opacity: .94; }
+  to { opacity: 1; }
+}
+
+.react-datepicker-wrapper,
+.react-datepicker__input-container { display: block; width: 100%; }
+.react-datepicker-popper { z-index: 100; line-height: normal; }
+.react-datepicker {
+  width: 304px;
+  padding: 12px;
+  border: 1px solid var(--m-control-line);
+  border-radius: 0;
+  background: var(--m-panel);
+  color: var(--m-ink);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.32);
+  font: inherit;
+}
+.react-datepicker__month-container { float: none; width: 100%; }
+.react-datepicker__header { padding: 0; border: 0; border-radius: 0; background: transparent; }
+.mabox-calendar-header { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; align-items: center; gap: 8px; margin-bottom: 12px; }
+.mabox-calendar-selects { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem; gap: 8px; }
+.mabox-calendar-nav,
+.mabox-calendar-select { min-height: 38px; border: 1px solid var(--m-control-line); border-radius: 0; background: var(--m-raised); color: var(--m-ink); }
+.mabox-calendar-nav { display: grid; place-items: center; font-size: 1.5rem; line-height: 1; }
+.mabox-calendar-nav:hover:not(:disabled),
+.mabox-calendar-select:hover { border-color: var(--m-accent); }
+.mabox-calendar-nav:disabled { opacity: .4; }
+.mabox-calendar-select { min-width: 0; padding: 0 8px; font: inherit; font-size: .875rem; }
+.mabox-calendar-month { text-transform: capitalize; }
+.react-datepicker__day-names,
+.react-datepicker__week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.react-datepicker__day-names { margin: 0 0 4px; }
+.react-datepicker__day-name,
+.react-datepicker__day { display: grid; width: auto; height: 38px; margin: 0; place-items: center; border-radius: 0; color: var(--m-ink); }
+.react-datepicker__day-name { color: var(--m-muted); font-size: .72rem; font-weight: 700; text-transform: uppercase; }
+.react-datepicker__day { font-size: .875rem; }
+.react-datepicker__day:not([aria-disabled=true]):hover { border-radius: 0; background: var(--m-raised); color: var(--m-ink); }
+.react-datepicker__day--selected,
+.react-datepicker__day--keyboard-selected,
+.react-datepicker__day--selected:hover,
+.react-datepicker__day--keyboard-selected:hover { border-radius: 0; background: var(--m-accent) !important; color: var(--m-on-accent) !important; font-weight: 700; }
+.react-datepicker__day--today { outline: 1px solid var(--m-accent); outline-offset: -2px; font-weight: 700; }
+.react-datepicker__day--outside-month,
+.react-datepicker__day--disabled { color: var(--m-muted); opacity: .55; }
+.react-datepicker__day--disabled { cursor: not-allowed; }
+.react-datepicker__month { margin: 0; }
+.react-datepicker__month-select,
+.react-datepicker__year-select { border-radius: 0; border-color: var(--m-control-line); background: var(--m-raised); color: var(--m-ink); }
+.react-datepicker__navigation { display: none; }
+.react-datepicker__triangle { display: none; }
+
+.announcement-aura {
+  position: relative;
+  isolation: isolate;
+}
+.announcement-aura::before {
+  position: absolute;
+  z-index: -1;
+  inset: -2px;
+  border: 1px solid var(--m-accent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--m-accent) 24%, transparent);
+  content: "";
+  opacity: .24;
+  animation: announcement-aura-pulse 5s ease-in-out infinite;
+}
+@keyframes announcement-aura-pulse {
+  0%, 100% { opacity: .24; }
+  50% { opacity: .48; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .announcement-aura::before { animation: none; }
+}
+
+.exam-timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding-block: 0.5rem;
+}
+.exam-timeline::before {
+  position: absolute;
+  inset-block: 1rem;
+  left: 50%;
+  width: 2px;
+  background: var(--m-line);
+  content: "";
+  transform: translateX(-50%);
+}
+.exam-timeline > li {
+  position: relative;
+  display: grid;
+  min-height: 7rem;
+  grid-template-columns: minmax(0, 1fr) 2.5rem minmax(0, 1fr);
+  align-items: center;
+}
+.exam-timeline > li > hr { display: none; }
+.exam-timeline .timeline-start {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: end;
+  margin: 0;
+  padding: 0.75rem 1rem 0.75rem 0;
+  text-align: right;
+}
+.exam-timeline .timeline-end {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: start;
+  margin: 0;
+  padding: 0.75rem 0 0.75rem 1rem;
+  text-align: left;
+}
+.exam-timeline .timeline-middle {
+  z-index: 1;
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  grid-column: 2;
+  grid-row: 1;
+  place-items: center;
+  border: 1px solid var(--m-line);
+  background: var(--m-canvas);
+  color: var(--m-highlight);
+}
+@media (max-width: 40rem) {
+  .exam-timeline::before { left: 1.25rem; }
+  .exam-timeline > li { min-height: 6.5rem; grid-template-columns: 2.5rem minmax(0, 1fr); }
+  .exam-timeline .timeline-start,
+  .exam-timeline .timeline-end { grid-column: 2; grid-row: 1; justify-self: start; padding: 0.75rem 0 0.75rem 1rem; text-align: left; }
+  .exam-timeline .timeline-middle { grid-column: 1; }
+}
+
+@theme inline {
+  --font-sans: "Space Grotesk:Regular", sans-serif;
+  --font-heading: "Space Grotesk:Bold", sans-serif;
+  --font-mono: "Space Mono:Regular", monospace;
+  --font-quote: "Space Mono:Italic", monospace;
+  --font-initial: "Staatliches:Regular", sans-serif;
+  --font-batch: "Stalinist One:Regular", sans-serif;
+  --font-number: "Source Sans 3:Bold", sans-serif;
+  --font-lato: "Lato:Bold", sans-serif;
+  --font-price: "Space Mono:Bold", monospace;
+  --font-inter: "Inter:Regular", sans-serif;
+  --animate-page-arrive: page-arrive .24s cubic-bezier(.22,1,.36,1) backwards;
+  --color-canvas: var(--m-canvas);
+  --color-panel: var(--m-panel);
+  --color-raised: var(--m-raised);
+  --color-ink: var(--m-ink);
+  --color-muted: var(--m-muted);
+  --color-subtle: var(--m-subtle);
+  --color-line: var(--m-line);
+  --color-control-line: var(--m-control-line);
+  --color-detail: var(--m-detail);
+  --color-accent: var(--m-accent);
+  --color-accent-hover: var(--m-accent-hover);
+  --color-on-accent: var(--m-on-accent);
+  --color-neutral-action: var(--m-neutral-action);
+  --color-neutral-action-hover: var(--m-neutral-action-hover);
+  --color-on-neutral-action: var(--m-on-neutral-action);
+  --color-danger: var(--m-danger);
+  --color-danger-hover: var(--m-danger-hover);
+  --color-on-danger: var(--m-on-danger);
+  --color-success: var(--m-success);
+  --color-info: var(--m-info);
+  --color-highlight: var(--m-highlight);
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --m-canvas: #171717;
+    --m-panel: #1f1f1f;
+    --m-raised: #262626;
+    --m-ink: #fff;
+    --m-muted: #a3a3a3;
+    --m-subtle: #a3a3a3;
+    --m-line: #404040;
+    --m-control-line: var(--m-line);
+    --m-detail: #383838;
+    --m-accent: #f59e0b;
+    --m-accent-hover: #ffb72c;
+    --m-on-accent: #171717;
+    --m-neutral-action: #d1d5db;
+    --m-neutral-action-hover: #e5e7eb;
+    --m-on-neutral-action: #171717;
+    --m-danger: #fe1c55;
+    --m-danger-hover: #e11d48;
+    --m-on-danger: #fceeef;
+    --m-success: #00ba7b;
+    --m-info: #00a4f2;
+    --m-highlight: var(--m-accent);
+  }
+  :root[data-theme="mabox-light"] {
+    color-scheme: light;
+    --m-canvas: #f9f9f9;
+    --m-panel: #fff;
+    --m-raised: #f5f5f5;
+    --m-ink: #262626;
+    --m-muted: #525252;
+    --m-subtle: #6b7280;
+    --m-line: #e5e7eb;
+    --m-control-line: #737373;
+    --m-detail: #e5e5e5;
+    --m-on-accent: #000;
+    --m-neutral-action: #4b5563;
+    --m-neutral-action-hover: #374151;
+    --m-on-neutral-action: #fff;
+    --m-danger: #b91c1c;
+    --m-danger-hover: #991b1b;
+    --m-on-danger: #fff;
+    --m-success: #00ba7b;
+    --m-info: #00a4f2;
+    --m-highlight: #845104;
+  }
+  body { @apply bg-canvas text-ink font-sans; }
+  h1, h2, h3, h4, strong { @apply font-heading font-bold; }
+  button:not(:disabled) { cursor: pointer; }
+  input, textarea, select { accent-color: var(--m-accent); }
+  html {
+    scroll-padding-top: 4rem;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }
+  }
+  @media (width < 48rem) {
+    html:has([data-mobile-nav]) {
+      scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+    }
+  }
+
+  :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

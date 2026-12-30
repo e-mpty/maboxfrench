@@ -11,12 +11,29 @@ const questionSchema = new Schema({
   options: { type: [optionSchema], default: [] },
   correctAnswer: { type: Schema.Types.Mixed },
   points: { type: Number, min: 0, default: 1 },
-  resourceKey: String
+  resourceKey: String,
+  audioResourceId: { type: Schema.Types.ObjectId }
 }, { _id: true, strict: 'throw' });
+const audioResourceSchema = new Schema({
+  type: { type: String, enum: ['audio'], default: 'audio', required: true },
+  title: { type: String, required: true, trim: true, maxlength: 200 },
+  source: { type: String, enum: ['upload', 'external_url'], required: true },
+  url: { type: String, maxlength: 2048 },
+  storageKey: { type: String },
+  originalFilename: { type: String, maxlength: 255 },
+  mimeType: { type: String, required: true, maxlength: 100 },
+  fileSize: { type: Number, min: 1 },
+  durationSeconds: { type: Number, min: 1 },
+  license: { type: String, maxlength: 100 },
+  attribution: { type: String, maxlength: 1000 },
+  sourcePage: { type: String, maxlength: 2048 },
+  order: { type: Number, min: 0, default: 0 }
+}, { _id: true, timestamps: true, strict: 'throw' });
 const exerciseSchema = new Schema({
   exerciseNumber: { type: Number, required: true, min: 1 },
   name: { type: String, maxlength: 200 }, title: { type: String, maxlength: 200 },
   contentHeading: { type: String, maxlength: 300 }, content: { type: String, maxlength: 50_000 },
+  adminReference: { type: String, maxlength: 50_000 },
   instructions: { type: String, maxlength: 10_000 }, durationMinutes: { type: Number, min: 1 },
   questions: { type: [questionSchema], default: [] }, resourceKeys: { type: [String], default: [] }
 }, { _id: true, strict: 'throw' });
@@ -38,6 +55,7 @@ const paperSchema = new Schema({
   title: { type: String, required: true, maxlength: 300 },
   instructions: { type: String, maxlength: 10_000 },
   durationMinutes: { type: Number, required: true, min: 1 },
+  resources: { type: [audioResourceSchema], default: [] },
   exercises: { type: [exerciseSchema], default: [] },
   version: { type: Number, default: 1, min: 1 },
   status: { type: String, enum: ['draft', 'published', 'archived'], default: 'draft', index: true },
@@ -56,7 +74,7 @@ const sessionSchema = new Schema({
   accessOpensAt: Date, accessClosesAt: Date,
   totalDurationMinutes: { type: Number, min: 1 },
   breakMinutes: { type: Number, min: 0, default: 0 },
-  status: { type: String, enum: ['draft', 'scheduled', 'in_progress', 'completed', 'cancelled'], default: 'draft', index: true },
+  status: { type: String, enum: ['draft', 'scheduled', 'in_progress', 'active', 'completed', 'cancelled'], default: 'draft', index: true },
   oralExam: { meetingLink: String, scheduledAt: Date, tasks: [{ instructions: String, durationMinutes: { type: Number, min: 1 } }], totalDurationMinutes: { type: Number, min: 1 } },
   configurationSnapshot: Schema.Types.Mixed,
   createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true }
@@ -78,8 +96,9 @@ const subjectAttemptSchema = new Schema({
   paper: { type: Schema.Types.ObjectId, ref: 'QuestionPaper' },
   status: { type: String, enum: ['not_started', 'in_progress', 'submitted', 'expired', 'incomplete', 'pending_review', 'graded'], default: 'not_started' },
   startedAt: Date, expiresAt: Date, submittedAt: Date,
-  answers: [{ questionId: { type: Schema.Types.ObjectId, required: true }, response: Schema.Types.Mixed, savedAt: { type: Date, default: Date.now } }],
-  score: Number, gradingType: { type: String, enum: ['automatic', 'manual'] }
+  submissionType: { type: String, enum: ['student', 'deadline'] },
+  answers: [{ questionId: { type: Schema.Types.ObjectId, required: true }, response: Schema.Types.Mixed, isCorrect: Boolean, savedAt: { type: Date, default: Date.now } }],
+  score: Number, gradingType: { type: String, enum: ['automatic', 'manual'] }, feedback: { type: String, maxlength: 4000 }
 }, { _id: false, strict: 'throw' });
 
 const attemptSchema = new Schema({
@@ -101,7 +120,7 @@ const resultSchema = new Schema({
   program: { type: String, enum: programValues, required: true, index: true },
   template: { type: Schema.Types.ObjectId, ref: 'TestTemplate', required: true },
   testNumber: { type: Number, enum: [1, 2], required: true },
-  subjects: [{ code: { type: String, enum: subjectValues, required: true }, maximumScore: { type: Number, default: 25 }, score: Number, gradingType: { type: String, enum: ['automatic', 'manual'], required: true }, status: { type: String, enum: ['awaiting_release', 'awaiting_grading', 'confirmed', 'released'] }, confirmedBy: { type: Schema.Types.ObjectId, ref: 'User' }, confirmedAt: Date }],
+  subjects: [{ code: { type: String, enum: subjectValues, required: true }, maximumScore: { type: Number, default: 25 }, score: Number, feedback: { type: String, maxlength: 4000 }, gradingType: { type: String, enum: ['automatic', 'manual'], required: true }, status: { type: String, enum: ['awaiting_release', 'awaiting_grading', 'confirmed', 'released'] }, confirmedBy: { type: Schema.Types.ObjectId, ref: 'User' }, confirmedAt: Date }],
   totalScore: Number, maximumScore: { type: Number, default: 100 }, status: { type: String, enum: ['pending', 'awaiting_confirmation', 'confirmed', 'published'], default: 'pending', index: true },
   releaseAt: Date, publishedAt: Date, confirmedBy: { type: Schema.Types.ObjectId, ref: 'User' }, confirmedAt: Date
 }, { timestamps: true, versionKey: false, strict: 'throw' });

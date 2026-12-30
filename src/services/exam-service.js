@@ -21,11 +21,20 @@ export function decryptCode(value) {
 
 export async function generateSessionAccessCodes(examSession) {
   if (['A1', 'A2'].includes(examSession.program)) return 0;
-  if (new Date() < examSession.accessOpensAt) return 0;
+  if (![1, 2].includes(examSession.testNumber)) throw new HttpError(422, 'INVALID_TEST_NUMBER', 'A valid test number is required to generate access codes');
   let generated = 0;
-  for (const student of examSession.students) {
+  for (const student of examSession.students ?? []) {
     if (await ExamAccessCode.exists({ examSession: examSession._id, student })) continue;
-    const code = randomBytes(12).toString('base64url');
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let suffix = '';
+    while (suffix.length < 6) {
+      for (const byte of randomBytes(12)) {
+        if (byte < 252) suffix += alphabet[byte % alphabet.length];
+        if (suffix.length === 6) break;
+      }
+    }
+    const levelCode = /^TCF/i.test(examSession.program) ? 'TCF' : /^TEF/i.test(examSession.program) ? 'TEF' : examSession.program.replace(/\s+/g, '').toUpperCase();
+    const code = `${levelCode}T${examSession.testNumber}-${suffix}`;
     try {
       await ExamAccessCode.create({ examSession: examSession._id, student, codeHash: hashCode(code), encryptedCode: encryptCode(code), generatedAt: new Date() });
       generated += 1;
@@ -47,11 +56,15 @@ function normalizeAnswer(value) {
 export function autoGrade(subject, paper, maximumScore = 25) {
   let total = 0; let correct = 0;
   const answers = new Map(subject.answers.map(answer => [String(answer.questionId), answer.response]));
+  const correctness = new Map();
   for (const exercise of paper.exercises) for (const question of exercise.questions) {
     if (question.points <= 0 || question.correctAnswer === undefined) continue;
-    total += 1;
-    if (answers.has(String(question._id)) && JSON.stringify(normalizeAnswer(answers.get(String(question._id)))) === JSON.stringify(normalizeAnswer(question.correctAnswer))) correct += 1;
+    total += question.points;
+    const isCorrect = answers.has(String(question._id)) && JSON.stringify(normalizeAnswer(answers.get(String(question._id)))) === JSON.stringify(normalizeAnswer(question.correctAnswer));
+    correctness.set(String(question._id), isCorrect);
+    if (isCorrect) correct += question.points;
   }
+  for (const answer of subject.answers) answer.isCorrect = correctness.get(String(answer.questionId)) ?? false;
   if (!total) throw new HttpError(422, 'NO_SCORABLE_QUESTIONS', 'This paper has no scored answer keys');
   return Math.floor((correct * maximumScore * 100 / total) + 0.5) / 100;
 }
@@ -61,23 +74,51 @@ export function isAutoGradable(paper) {
   return questions.length > 0 && questions.every(question => ['single_choice', 'multiple_choice'].includes(question.type) && question.correctAnswer !== undefined);
 }
 
-export async function finalizeExpiredAttempt(attempt) {
-  const now = new Date();
-  if (attempt.expiresAt && attempt.expiresAt <= now && attempt.status === 'in_progress') {
-    for (const subject of attempt.subjects) {
-      if (subject.status === 'in_progress') subject.status = 'incomplete';
-      else if (subject.status === 'not_started') subject.status = 'incomplete';
-    }
-    attempt.status = 'incomplete';
-    await attempt.save();
-    return true;
-  }
+export function gradeAutomaticallyIfConfigured(attempt, subject) {
+  const test = attempt.templateSnapshot.tests.find(value => value.testNumber === attempt.testNumber);
+  const configured = test?.subjects.find(value => value.code === subject.code);
+  const paper = attempt.paperSnapshots.find(value => value.subject === subject.code);
+  const automatic = ['CE', 'CO'].includes(subject.code) || configured?.gradingType === 'automatic' || (configured?.gradingType === 'automatic_or_manual' && isAutoGradable(paper));
+  if (automatic && isAutoGradable(paper)) { subject.score = autoGrade(subject, paper, configured?.maximumScore ?? 25); subject.gradingType = 'automatic'; }
+  else subject.gradingType = 'manual';
+}
+
+export async function finalizeExpiredAttempt(attempt, now = new Date()) {
+  if (attempt.status !== 'in_progress') return false;
+  const deadline = attempt.expiresAt;
+  const attemptExpired = deadline && deadline <= now;
+  let changed = false;
+
   for (const subject of attempt.subjects) {
-    if (subject.status === 'in_progress' && subject.expiresAt <= now) subject.status = 'incomplete';
+    const subjectExpired = subject.status === 'in_progress' && subject.expiresAt && subject.expiresAt <= now;
+    if (subject.status === 'in_progress' && (attemptExpired || subjectExpired)) {
+      subject.status = 'submitted';
+      subject.submissionType = 'deadline';
+      subject.submittedAt = subjectExpired && (!attemptExpired || subject.expiresAt <= deadline) ? subject.expiresAt : deadline ?? now;
+      gradeAutomaticallyIfConfigured(attempt, subject);
+      changed = true;
+    } else if (attemptExpired && subject.status === 'not_started') {
+      subject.status = 'incomplete';
+      gradeAutomaticallyIfConfigured(attempt, subject);
+      changed = true;
+    }
   }
+
+  if (!changed) return false;
+
   syncAttemptStatus(attempt);
-  if (attempt.isModified()) await attempt.save();
-  return false;
+  await attempt.save();
+  const session = await ExamSession.findById(attempt.examSession);
+  if (session) await updateResultForAttempt(attempt, session);
+  return true;
+}
+
+export function studentExamOutcome(attempt, now = new Date()) {
+  if (attempt?.status === 'in_progress' && attempt.expiresAt > now) return 'in_progress';
+  const participated = attempt?.subjects?.some(subject =>
+    subject.startedAt || subject.submittedAt || subject.answers?.length
+  );
+  return participated ? 'completed' : 'missed';
 }
 
 export function syncAttemptStatus(attempt) {
@@ -113,10 +154,10 @@ export async function updateResultForAttempt(attempt, session) {
   if (!onlineSubjects.some(subject => subject.status !== 'not_started')) return;
   const templateTest = session.configurationSnapshot?.template?.tests?.find(test => test.testNumber === session.testNumber);
   const resultSubjects = (templateTest?.subjects ?? onlineSubjects).map(configured => {
-    const subject = onlineSubjects.find(value => value.code === configured.code);
+    const subject = attempt.subjects.find(value => value.code === configured.code);
     const gradingType = configured.code === 'EO' ? 'manual' : (subject?.gradingType ?? (configured.gradingType === 'automatic' ? 'automatic' : 'manual'));
     const isAuto = gradingType === 'automatic';
-    return { code: configured.code, maximumScore: configured.maximumScore ?? 25, score: subject?.score, gradingType: isAuto ? 'automatic' : 'manual', status: isAuto && subject?.score !== undefined ? 'awaiting_release' : 'awaiting_grading' };
+    return { code: configured.code, maximumScore: configured.maximumScore ?? 25, score: subject?.score, feedback: subject?.feedback, gradingType: isAuto ? 'automatic' : 'manual', status: isAuto && subject?.score !== undefined ? 'awaiting_release' : subject?.status === 'graded' ? 'confirmed' : 'awaiting_grading' };
   });
   const releaseAt = new Date(session.accessClosesAt.getTime() + 24 * 60 * 60_000);
   let result = await ExamResult.findOne({ student: attempt.student, examSession: session._id });
@@ -134,6 +175,6 @@ export async function updateResultForAttempt(attempt, session) {
   });
   result.subjects = resultSubjects;
   result.totalScore = resultSubjects.reduce((sum, subject) => sum + (subject.score ?? 0), 0);
-  if (resultSubjects.every(subject => subject.score !== undefined)) result.status = 'awaiting_confirmation';
+  if (resultSubjects.every(subject => subject.score !== undefined) && (!result.releaseAt || result.releaseAt <= new Date())) result.status = 'awaiting_confirmation';
   await result.save();
 }

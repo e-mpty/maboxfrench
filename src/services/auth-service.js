@@ -18,11 +18,19 @@ export async function authenticate(email, password) {
 
 export async function issueTokens(user) {
   const claims = { sub: user.id, role: user.role, ver: user.tokenVersion };
-  const accessToken = jwt.sign(claims, env.JWT_ACCESS_SECRET, { expiresIn: env.JWT_ACCESS_TTL, issuer: 'maboxfrench-api', audience: 'maboxfrench-client' });
   const jti = randomUUID();
   const refreshToken = jwt.sign({ ...claims, typ: 'refresh', jti }, env.JWT_REFRESH_SECRET, { expiresIn: env.JWT_REFRESH_TTL, issuer: 'maboxfrench-api', audience: 'maboxfrench-client' });
   await RefreshSession.create({ user: user._id, jti, expiresAt: new Date(jwt.decode(refreshToken).exp * 1000) });
-  return { accessToken, refreshToken, tokenType: 'Bearer', expiresIn: env.JWT_ACCESS_TTL, role: user.role, mustChangePassword: user.mustChangePassword };
+  const accessToken = jwt.sign({ ...claims, jti }, env.JWT_ACCESS_SECRET, { expiresIn: env.JWT_ACCESS_TTL, issuer: 'maboxfrench-api', audience: 'maboxfrench-client' });
+  return { accessToken, refreshToken, tokenType: 'Bearer', expiresIn: env.JWT_ACCESS_TTL, role: user.role, mustChangePassword: user.mustChangePassword, firstName: user.firstName, lastName: user.lastName };
+}
+
+export async function revokeRefreshToken(token) {
+  if (typeof token !== 'string') return;
+  try {
+    const claims = jwt.verify(token, env.JWT_REFRESH_SECRET, { issuer: 'maboxfrench-api', audience: 'maboxfrench-client' });
+    if (claims.typ === 'refresh' && claims.jti) await RefreshSession.updateOne({ jti: claims.jti, revokedAt: null }, { $set: { revokedAt: new Date() } });
+  } catch { /* Clearing an expired or invalid cookie is still safe. */ }
 }
 
 export async function rotateRefreshToken(token) {

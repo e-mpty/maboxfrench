@@ -8,3 +8,7 @@ adminDashboard.reference.*
 coverage/
 logs/
 npm-debug.log*
+/private-uploads/
+
+/frontend/.corepack/
+/frontend/.figma/

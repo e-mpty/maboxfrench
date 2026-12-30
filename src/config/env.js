@@ -12,10 +12,8 @@ const schema = z.object({
   JWT_REFRESH_TTL: z.string().default('30d'),
   WEB_ORIGIN: z.string().default('http://localhost:5173'),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
-  S3_ENDPOINT: z.string().optional(), S3_REGION: z.string().default('auto'),
-  S3_BUCKET: z.string().optional(), S3_ACCESS_KEY_ID: z.string().optional(),
-  S3_SECRET_ACCESS_KEY: z.string().optional(),
-  S3_FORCE_PATH_STYLE: z.string().default('true'),
+  FILE_STORAGE_DIR: z.string().min(1).default('./private-uploads'),
+  QUESTION_PAPER_AUDIO_MAX_BYTES: z.coerce.number().int().positive().max(500 * 1024 * 1024).default(50 * 1024 * 1024),
   RESEND_API_KEY: emptyToUndefined(z.string()), RESEND_FROM_EMAIL: emptyToUndefined(z.email()), ADMIN_RESET_URL: emptyToUndefined(z.url()),
   ACCESS_CODE_ENCRYPTION_SECRET: emptyToUndefined(z.string().min(32)),
   LOG_LEVEL: z.string().default('info')
@@ -27,7 +25,7 @@ if (parsed.data.NODE_ENV === 'production' && (parsed.data.JWT_ACCESS_SECRET.star
   throw new Error('JWT secrets must be explicitly configured in production');
 }
 if (parsed.data.NODE_ENV === 'production') {
-  const required = ['MONGODB_URI', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'RESEND_API_KEY', 'RESEND_FROM_EMAIL', 'ADMIN_RESET_URL', 'ACCESS_CODE_ENCRYPTION_SECRET'];
+  const required = ['MONGODB_URI', 'RESEND_API_KEY', 'RESEND_FROM_EMAIL', 'ADMIN_RESET_URL', 'ACCESS_CODE_ENCRYPTION_SECRET'];
   const missing = required.filter(name => !process.env[name]);
   if (missing.length) throw new Error(`Missing required production environment values: ${missing.join(', ')}`);
 }

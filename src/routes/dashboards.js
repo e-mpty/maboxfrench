@@ -2,11 +2,11 @@ import { Router } from 'express';
 import { authenticateRequest, requireRoles } from '../middleware/authenticate.js';
 import { User } from '../models/user.js';
 import { Batch, Enrollment, AdmissionRequest, FinancialRecord } from '../models/institute.js';
-import { ExamAccessCode, ExamAttempt, ExamResult, ExamSession } from '../models/exam.js';
+import { ExamAttempt, ExamResult, ExamSession, QuestionPaper } from '../models/exam.js';
 import { Resource, Syllabus } from '../models/learning.js';
 import { AuditLog } from '../models/audit-log.js';
-import { decryptCode, generateSessionAccessCodes } from '../services/exam-service.js';
 import { HttpError } from '../utils/http-error.js';
+import { finalizeExpiredAttempt, studentExamOutcome } from '../services/exam-service.js';
 
 export const dashboardsRouter = Router();
 dashboardsRouter.use(authenticateRequest);
@@ -22,7 +22,11 @@ function combinePublishedTests(results) {
   }
   return [...groups.values()].filter(group => group.tests[1] && group.tests[2]).map(group => {
     const combinedScore = group.tests[1].totalScore + group.tests[2].totalScore;
-    return { program: group.program, template: group.template, test1: group.tests[1].totalScore, test2: group.tests[2].totalScore, combinedScore, maximumScore: 200, outcome: combinedScore >= 140 ? 'passed' : 'not_passed' };
+    const basicLevel = ['A1', 'A2'].includes(group.program);
+    const passed = basicLevel
+      ? combinedScore >= 140
+      : ['EE', 'EO', 'CE', 'CO'].every(code => [group.tests[1], group.tests[2]].every(test => test.subjects.some(subject => subject.code === code && subject.score >= 15)));
+    return { program: group.program, template: group.template, test1: group.tests[1].totalScore, test2: group.tests[2].totalScore, combinedScore, maximumScore: 200, outcome: passed ? 'passed' : 'not_passed' };
   });
 }
 
@@ -32,31 +36,40 @@ dashboardsRouter.get('/student/dashboard', requireRoles('student'), async (req, 
     const student = await User.findById(req.user.id).select('firstName lastName email phone registrationDate currentLevel currentBatch currentEnrollment academicHistory').populate('currentBatch').lean();
     const [enrollment, sessions, results, records, spendingTotals, syllabi, resources] = await Promise.all([
       Enrollment.findOne({ student: req.user.id, status: 'active' }).populate('batch').lean(),
-      ExamSession.find({ students: req.user.id, status: { $in: ['scheduled', 'in_progress'] }, accessClosesAt: { $gte: now } }).select('name program testNumber timezone accessOpensAt accessClosesAt oralExam status').sort({ accessOpensAt: 1 }).lean(),
+      ExamSession.find({ students: req.user.id, status: { $in: ['scheduled', 'in_progress', 'active'] }, accessClosesAt: { $gte: now } }).select('name program testNumber timezone accessOpensAt accessClosesAt oralExam status').sort({ accessOpensAt: 1 }).lean(),
       ExamResult.find({ student: req.user.id }).lean(),
-      FinancialRecord.find({ student: req.user.id, type: 'revenue' }).sort({ date: -1 }).limit(100).lean(),
+      FinancialRecord.find({ student: req.user.id, type: 'revenue' }).select('-bill.storageKey').sort({ date: -1 }).limit(100).lean(),
       FinancialRecord.aggregate([{ $match: { student: student._id, type: 'revenue' } }, { $group: { _id: '$currency', totalAmount: { $sum: '$amount' } } }]),
       Syllabus.find({ status: 'published', level: student.currentLevel }).lean(),
       Resource.find({ status: 'active', visibility: { $in: ['students', 'students_and_teachers'] }, $or: [{ levels: { $size: 0 } }, { levels: student.currentLevel }] }).select('-file.storageKey').lean()
     ]);
     const spending = Object.fromEntries(spendingTotals.map(row => [row._id, row.totalAmount]));
-    const codes = [];
-    for (const session of sessions) {
-      if (session.accessOpensAt <= now) await generateSessionAccessCodes(session);
-      const access = await ExamAccessCode.findOne({ examSession: session._id, student: req.user.id }).select('+encryptedCode');
-      if (access) codes.push({ examSession: session._id, code: decryptCode(access.encryptedCode), status: access.status, generatedAt: access.generatedAt });
-    }
     const visibleResults = results.map(result => { if (result.status !== 'published') { result.subjects = result.subjects.filter(subject => ['released', 'confirmed'].includes(subject.status)); result.totalScore = undefined; } return result; }).filter(result => result.status === 'published' || result.subjects.length);
-    res.json({ success: true, data: { profile: student, enrollment, academicProgression: student?.academicHistory ?? [], financialSummary: { studentSpendingByCurrency: spending, records }, examinations: sessions, accessCodes: codes, results: visibleResults, levelResults: combinePublishedTests(results), syllabus: syllabi, resources } });
+    res.json({ success: true, data: { profile: student, enrollment, academicProgression: student?.academicHistory ?? [], financialSummary: { studentSpendingByCurrency: spending, records }, examinations: sessions, results: visibleResults, levelResults: combinePublishedTests(results), syllabus: syllabi, resources } });
   } catch (e) { next(e); }
 });
 dashboardsRouter.get('/student/profile', requireRoles('student'), async (req, res, next) => { try { const user = await User.findById(req.user.id).select('firstName lastName email phone registrationDate currentLevel currentBatch currentEnrollment').populate('currentBatch'); res.json({ success: true, data: user }); } catch (e) { next(e); } });
 dashboardsRouter.get('/student/academic-history', requireRoles('student'), async (req, res, next) => { try { const user = await User.findById(req.user.id).select('academicHistory'); const items = await Enrollment.find({ student: req.user.id }).populate('batch').sort({ startDate: -1 }); res.json({ success: true, data: items.length ? items : user.academicHistory }); } catch (e) { next(e); } });
 dashboardsRouter.get('/student/enrollments', requireRoles('student'), async (req, res, next) => { try { const items = await Enrollment.find({ student: req.user.id }).populate('batch').sort({ startDate: -1 }); res.json({ success: true, data: items }); } catch (e) { next(e); } });
-dashboardsRouter.get('/student/financial-records', requireRoles('student'), async (req, res, next) => { try { const items = await FinancialRecord.find({ student: req.user.id, type: 'revenue' }).sort({ date: -1 }); res.json({ success: true, data: items }); } catch (e) { next(e); } });
+dashboardsRouter.get('/student/financial-records', requireRoles('student'), async (req, res, next) => { try { const items = await FinancialRecord.find({ student: req.user.id, type: 'revenue' }).select('-bill.storageKey').sort({ date: -1 }); res.json({ success: true, data: items }); } catch (e) { next(e); } });
 dashboardsRouter.get('/student/tests', requireRoles('student'), async (req, res, next) => { try { const results = await ExamResult.find({ student: req.user.id }); res.json({ success: true, data: results.map(result => ({ testNumber: result.testNumber, status: result.status, totalScore: result.status === 'published' ? result.totalScore : undefined, subjects: result.status === 'published' ? result.subjects : result.subjects.filter(subject => ['released', 'confirmed'].includes(subject.status)) })) }); } catch (e) { next(e); } });
 dashboardsRouter.get('/student/level-result', requireRoles('student'), async (req, res, next) => { try { const results = await ExamResult.find({ student: req.user.id, status: 'published' }); res.json({ success: true, data: combinePublishedTests(results) }); } catch (e) { next(e); } });
-dashboardsRouter.get('/student/examinations', requireRoles('student'), async (req, res, next) => { try { const items = await ExamSession.find({ students: req.user.id }).select('name program testNumber timezone accessOpensAt accessClosesAt oralExam status').sort({ accessOpensAt: 1 }); res.json({ success: true, data: items }); } catch (e) { next(e); } });
+dashboardsRouter.get('/student/examinations', requireRoles('student'), async (req, res, next) => {
+  try {
+    const now = new Date();
+    const items = await ExamSession.find({ students: req.user.id }).select('name program testNumber timezone accessOpensAt accessClosesAt oralExam status').sort({ accessOpensAt: 1 });
+    const attempts = items.length ? await ExamAttempt.find({ student: req.user.id, examSession: { $in: items.map(item => item._id) } }) : [];
+    const attemptsBySession = new Map(attempts.map(attempt => [String(attempt.examSession), attempt]));
+    const data = [];
+    for (const item of items) {
+      const closed = item.accessClosesAt && item.accessClosesAt <= now;
+      const attempt = attemptsBySession.get(String(item._id));
+      if (closed && attempt) await finalizeExpiredAttempt(attempt, now);
+      data.push({ ...item.toObject(), ...(closed ? { studentOutcome: studentExamOutcome(attempt, now), ...(attempt?.status === 'in_progress' ? { studentAttemptId: attempt.id } : {}) } : {}) });
+    }
+    res.json({ success: true, data });
+  } catch (e) { next(e); }
+});
 dashboardsRouter.get('/student/resources', requireRoles('student'), async (req, res, next) => { try { const student = await User.findById(req.user.id).select('currentLevel'); const items = await Resource.find({ status: 'active', visibility: { $in: ['students', 'students_and_teachers'] }, $or: [{ levels: { $size: 0 } }, { levels: student.currentLevel }] }).select('-file.storageKey'); res.json({ success: true, data: items }); } catch (e) { next(e); } });
 dashboardsRouter.get('/student/syllabus', requireRoles('student'), async (req, res, next) => { try { const student = await User.findById(req.user.id).select('currentLevel'); res.json({ success: true, data: await Syllabus.find({ status: 'published', level: student.currentLevel }) }); } catch (e) { next(e); } });
 
@@ -81,13 +94,70 @@ dashboardsRouter.get('/admin/dashboard', requireRoles('admin'), async (req, res,
     const now = new Date();
     const currentMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
     const previousMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
-    const [students, newStudentsThisMonth, newStudentsLastMonth, teachers, batches, pendingAdmissions, upcomingExaminations, inProgressExaminations, attemptsAwaitingReview, pendingManualGrading, publishedResults, financialSummary, studentSpending] = await Promise.all([
+    const [students, newStudentsThisMonth, newStudentsLastMonth, teachers, batches, pendingAdmissions, upcomingExaminations, inProgressExaminations, attemptsAwaitingReview, pendingManualGrading, publishedResults, incomeRecords, incomeTotals] = await Promise.all([
       User.countDocuments({ role: 'student', status: 'active' }),
       User.countDocuments({ role: 'student', status: 'active', createdAt: { $gte: currentMonthStart, $lt: now } }),
       User.countDocuments({ role: 'student', status: 'active', createdAt: { $gte: previousMonthStart, $lt: currentMonthStart } }),
-      User.countDocuments({ role: 'teacher', status: 'active' }), Batch.countDocuments({ status: 'active' }), AdmissionRequest.countDocuments({ status: 'pending' }), ExamSession.countDocuments({ status: 'scheduled', accessOpensAt: { $gte: now } }), ExamSession.countDocuments({ status: 'in_progress' }), ExamAttempt.countDocuments({ status: { $in: ['incomplete', 'pending_review'] } }), ExamResult.countDocuments({ 'subjects.status': 'awaiting_grading' }), ExamResult.countDocuments({ status: 'published' }), FinancialRecord.aggregate([{ $group: { _id: { type: '$type', currency: '$currency' }, totalAmount: { $sum: '$amount' }, recordCount: { $sum: 1 } } }]), FinancialRecord.aggregate([{ $match: { type: 'revenue', student: { $exists: true } } }, { $group: { _id: { student: '$student', currency: '$currency' }, totalAmount: { $sum: '$amount' } } }])
+      User.countDocuments({ role: 'teacher', status: 'active' }),
+      Batch.countDocuments({ status: 'active' }),
+      AdmissionRequest.countDocuments({ status: 'pending' }),
+      ExamSession.countDocuments({ status: 'scheduled', accessOpensAt: { $gte: now } }),
+      ExamSession.countDocuments({ status: 'in_progress' }),
+      ExamAttempt.countDocuments({ status: { $in: ['incomplete', 'pending_review'] } }),
+      ExamResult.countDocuments({ 'subjects.status': 'awaiting_grading' }),
+      ExamResult.countDocuments({ status: 'published' }),
+      FinancialRecord.find({ type: 'revenue' })
+        .select('amount currency date description category student')
+        .populate('student', 'firstName lastName')
+        .sort({ date: -1, createdAt: -1 })
+        .limit(8)
+        .lean(),
+      FinancialRecord.aggregate([{ $match: { type: 'revenue' } }, { $group: { _id: '$currency', total: { $sum: '$amount' } } }, { $sort: { _id: 1 } }])
     ]);
-    res.json({ success: true, data: { students, newStudentsThisMonth, newStudentsLastMonth, teachers, batches, pendingAdmissions, upcomingExaminations, inProgressExaminations, attemptsAwaitingReview, pendingManualGrading, publishedResults, financialSummary, studentSpending } });
+    res.json({ success: true, data: { students, newStudentsThisMonth, newStudentsLastMonth, teachers, batches, pendingAdmissions, upcomingExaminations, inProgressExaminations, attemptsAwaitingReview, pendingManualGrading, publishedResults, incomeRecords, incomeTotals } });
   } catch (e) { next(e); }
+});
+dashboardsRouter.get('/admin/global-search', requireRoles('admin'), async (req, res, next) => {
+  try {
+    const query = String(req.query.q ?? '').trim().slice(0, 100);
+    const categories = ['students', 'teachers', 'admins', 'admissions', 'batches', 'enrollments', 'attempts', 'papers'];
+    const category = req.query.category ? String(req.query.category) : 'all';
+    if (!['all', ...categories].includes(category)) throw new HttpError(422, 'INVALID_SEARCH_CATEGORY', 'Search category is not supported');
+    if (query.length < 2) return res.json({ success: true, data: [] });
+    const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const selected = category === 'all' ? categories : [category];
+    const results = [];
+    const add = (kind, id, title, subtitle, href) => results.push({ id: String(id), category: kind, title, subtitle, href });
+    if (selected.some(value => ['students', 'teachers', 'admins'].includes(value))) {
+      const roles = selected.includes('students') && selected.includes('teachers') && selected.includes('admins') ? ['student', 'teacher', 'admin'] : selected.filter(value => ['students', 'teachers', 'admins'].includes(value)).map(value => ({ students: 'student', teachers: 'teacher', admins: 'admin' })[value]);
+      const users = await User.find({ role: { $in: roles }, status: { $ne: 'archived' }, $or: [{ firstName: pattern }, { lastName: pattern }, { email: pattern }] }).select('firstName lastName email role currentLevel').limit(8).lean();
+      for (const user of users) add(user.role === 'student' ? 'Student' : user.role === 'teacher' ? 'Teacher' : 'Admin', user._id, `${user.firstName} ${user.lastName}`.trim(), [user.currentLevel, user.email].filter(Boolean).join(' · '), `/admin/${user.role === 'student' ? 'students' : user.role === 'teacher' ? 'teachers' : 'admins'}`);
+    }
+    if (selected.includes('admissions')) {
+      const records = await AdmissionRequest.find({ $or: [{ firstName: pattern }, { lastName: pattern }, { email: pattern }] }).select('firstName lastName email requestedLevel status').limit(8).lean();
+      for (const item of records) add('Admission', item._id, `${item.firstName} ${item.lastName}`.trim(), `${item.requestedLevel} · ${item.status} · ${item.email}`, '/admin/admissions');
+    }
+    if (selected.includes('batches')) {
+      const records = await Batch.find({ $or: [{ name: pattern }, { level: pattern }, { status: pattern }] }).select('name level status').limit(8).lean();
+      for (const item of records) add('Batch', item._id, item.name, `${item.level} · ${item.status}`, '/admin/batches');
+    }
+    if (selected.includes('enrollments')) {
+      const studentIds = await User.find({ $or: [{ firstName: pattern }, { lastName: pattern }, { email: pattern }] }).distinct('_id');
+      const batchIds = await Batch.find({ name: pattern }).distinct('_id');
+      const filter = { $or: [{ student: { $in: studentIds } }, { batch: { $in: batchIds } }, { level: pattern }, { status: pattern }] };
+      const records = await Enrollment.find(filter).populate('student', 'firstName lastName').populate('batch', 'name').select('student batch level status').limit(8).lean();
+      for (const item of records) add('Enrollment', item._id, item.student ? `${item.student.firstName} ${item.student.lastName}`.trim() : 'Enrollment', `${item.level} · ${item.status} · ${item.batch?.name ?? ''}`, '/admin/enrollments');
+    }
+    if (selected.includes('attempts')) {
+      const [studentIds, sessionIds] = await Promise.all([User.find({ $or: [{ firstName: pattern }, { lastName: pattern }, { email: pattern }] }).distinct('_id'), ExamSession.find({ name: pattern }).distinct('_id')]);
+      const attempts = await ExamAttempt.find({ $or: [{ student: { $in: studentIds } }, { examSession: { $in: sessionIds } }] }).populate('student', 'firstName lastName').populate('examSession', 'name program testNumber').sort({ updatedAt: -1 }).limit(8).lean();
+      for (const item of attempts) add('Exam attempt', item._id, item.examSession?.name ?? 'Exam attempt', `${item.student ? `${item.student.firstName} ${item.student.lastName}`.trim() : 'Student'} · ${item.examSession?.program ?? ''} · Test ${item.examSession?.testNumber ?? ''} · ${item.status}`, '/admin/attempts');
+    }
+    if (selected.includes('papers')) {
+      const records = await QuestionPaper.find({ $or: [{ title: pattern }, { program: pattern }, { subject: pattern }, { instructions: pattern }] }).select('title program testNumber subject status').limit(8).lean();
+      for (const item of records) add('Question paper', item._id, item.title, `${item.program} · Test ${item.testNumber} · ${item.subject} · ${item.status}`, '/admin/papers');
+    }
+    res.json({ success: true, data: results.slice(0, 24) });
+  } catch (error) { next(error); }
 });
 dashboardsRouter.get('/admin/audit-logs', requireRoles('admin'), async (req, res, next) => { try { const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 50)); const items = await AuditLog.find().populate('actor', 'firstName lastName email role').sort({ occurredAt: -1 }).limit(limit); res.json({ success: true, data: items }); } catch (e) { next(e); } });
