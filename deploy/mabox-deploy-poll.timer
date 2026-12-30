@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for a successful Mabox French release every five minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Unit=mabox-deploy-poll.service
+
+[Install]
+WantedBy=timers.target

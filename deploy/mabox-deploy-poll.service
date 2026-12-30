@@ -1,0 +1,9 @@
+[Unit]
+Description=Deploy latest successful Mabox French master CI run
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/sbin/mabox-deploy-poll
