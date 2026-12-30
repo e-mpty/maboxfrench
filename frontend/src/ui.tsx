@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type ImgHTMLAttributes } from 'react'
+﻿import { useState, type ReactNode, type ImgHTMLAttributes } from 'react'
 import { Link } from 'react-router-dom'
 
 export const primary = 'inline-flex min-h-11 items-center justify-center gap-2 border border-accent bg-accent px-4 py-2 text-center text-sm font-bold text-on-accent motion-safe:transition motion-safe:active:scale-[.98] hover:bg-accent-hover disabled:opacity-60'
@@ -11,7 +11,7 @@ export const levels = ['A1', 'A2', 'B1', 'B2', 'TCF Canada', 'TEF Canada']
 export function Icon({ name }: { name: string }) { return <i className={`ri-${name} text-[1.2em] leading-none`} aria-hidden="true" /> }
 export function Asset({ file, alt = '', ...props }: Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> & { file: string }) {
   const [failed, setFailed] = useState('')
-  return failed === file ? alt ? <span className="text-sm text-muted">{alt} — image unavailable</span> : null : <img {...props} src={`${import.meta.env.BASE_URL}assets/mabox/${file}`} alt={alt} onError={() => setFailed(file)} />
+  return failed === file ? alt ? <span className="text-sm text-muted">{alt} â€” image unavailable</span> : null : <img {...props} src={`${import.meta.env.BASE_URL}assets/mabox/${file}`} alt={alt} onError={() => setFailed(file)} />
 }
 export function Layers({ layers }: { layers: ReadonlyArray<readonly string[]> }) {
   const [failed, setFailed] = useState(false)
@@ -26,4 +26,5 @@ export function Notice({ error, success }: { error?: string; success?: string })
 export function Page({ title, intro, children, centered = false }: { title: string; intro?: string; children: ReactNode; centered?: boolean }) {
   return <main id="main" className={`${contentWidth} min-h-[65vh] py-6 wrap-anywhere md:py-9`}><header className={centered ? 'text-center' : ''}><h1 className="text-[clamp(1.875rem,5vw,3.75rem)] leading-tight">{title}</h1>{intro && <p className={`mt-4 max-w-2xl text-muted ${centered ? 'mx-auto' : ''}`}>{intro}</p>}</header><div className="mt-5 md:mt-7">{children}</div></main>
 }
-export function Missing() { return <Page title="Page not found" intro="This page may have moved or no longer exists."><Link className={primary} to="/">Back to Home</Link></Page> }
+export function Missing() { return <Page centered title="404 · Page not found" intro="This page may have moved or no longer exists. Check the address or return to Mabox French."><div className="flex flex-wrap justify-center gap-3"><Link className={primary} to="/">Back to Home</Link><Link className={secondary} to="/exams">Explore exams</Link></div></Page> }
+
