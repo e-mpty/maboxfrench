@@ -45,7 +45,7 @@ export const createActions: Record<string, Action> = {
   resources: { label: 'Upload resource', method: 'POST', file: true, inputs: [input('title'), input('description', 'textarea', true), select('type', ['document', 'practical', 'audio', 'video', 'other']), { name: 'levels', label: 'Available levels (none means all levels)', kind: 'levels', optional: true }, select('visibility', ['students_and_teachers', 'students', 'teachers']), input('file', 'file')] },
   templates: { label: 'Create exam template', method: 'POST', inputs: [program, { name: 'tests', label: 'Tests and subjects', kind: 'tests' }] },
   papers: { label: 'Create question paper', method: 'POST', inputs: [program, input('testNumber', 'number'), subject, input('title'), input('instructions', 'textarea', true), input('durationMinutes', 'number'), { name: 'exercises', label: 'Exercises and questions', kind: 'exercises', optional: true }, { name: 'resources', label: 'Listening audio recordings (optional)', kind: 'audio-resources', optional: true }] },
-  sessions: { label: 'Create exam session', method: 'POST', inputs: [input('name'), program, input('testNumber', 'number'), input('template', 'template-reference'), { name: 'papers', label: 'Published question papers', kind: 'paper-list', optional: true }, input('timezone', 'text', true), { name: 'oralExam', label: 'Oral exam details', kind: 'oral-exam', optional: true }] },
+  sessions: { label: 'Create exam session', method: 'POST', inputs: [input('name'), program, input('testNumber', 'number'), input('template', 'template-reference'), { name: 'papers', kind: 'paper-list', optional: true }, input('timezone', 'text', true), { name: 'oralExam', label: 'Oral exam details', kind: 'oral-exam', optional: true }] },
   finance: { label: 'Create financial record', method: 'POST', inputs: [input('amount', 'number'), input('currency'), input('date', 'date'), input('description', 'textarea'), select('type', ['revenue', 'expense']), input('category'), input('student', 'student-reference', true)] },
 }
 const patch = (label: string, inputs: Input[], suffix?: string): Action => ({ label, method: 'PATCH', inputs, suffix })
@@ -89,7 +89,7 @@ export function rowActions(section: string, item: Item, role: Role = 'admin'): A
     case 'papers': return [...(item.status === 'draft' ? [patch('Edit question paper', [input('title'), input('instructions', 'textarea', true), input('durationMinutes', 'number'), { name: 'exercises', label: 'Exercises and questions', kind: 'exercises', optional: true }, { name: 'resources', label: 'Listening audio recordings (optional)', kind: 'audio-resources', optional: true }]), change('Publish paper', 'published')] : []), archive]
     case 'sessions': return [
       ...(item.status === 'draft' ? [
-        patch('Edit exam session', [input('name'), input('timezone', 'text', true), { name: 'papers', label: 'Published question papers', kind: 'paper-list', optional: true }, { name: 'oralExam', label: 'Oral exam details', kind: 'oral-exam', optional: true }]),
+        patch('Edit exam session', [input('name'), input('timezone', 'text', true), { name: 'papers', kind: 'paper-list', optional: true }, { name: 'oralExam', label: 'Oral exam details', kind: 'oral-exam', optional: true }]),
         { label: 'Assign students', method: 'POST', suffix: '/assign-students', inputs: [{ name: 'studentIds', label: 'Students', kind: 'student-list' }] },
         { label: 'Schedule exam', method: 'POST', suffix: '/schedule', inputs: [input('timezone'), input('accessOpensAt', 'datetime-local'), input('accessClosesAt', 'datetime-local'), input('totalDurationMinutes', 'number'), input('breakMinutes', 'number', true)] },
         { label: 'Cancel session', method: 'POST', suffix: '/cancel', confirm: true },
@@ -159,7 +159,7 @@ function ReferenceSelect({ kind, name, label, optional, initial, autoFocus, crit
       {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select></Label>
     <Notice error={error} />
-    {!loading && !error && !options.length && <p className="text-sm text-muted">No matching records are available.</p>}
+    {!loading && !error && !options.length && <p className="text-sm text-muted">{kind === 'template-reference' ? 'Create and activate a template for this program first.' : 'No matching records are available.'}</p>}
   </div>
 }
 
@@ -178,7 +178,7 @@ function ReferenceListField({ kind, value, onChange, criteria }: { kind: 'paper-
     <legend className="text-sm">{label}</legend>
     {loading && <Loading>Loading options…</Loading>}
     <Notice error={error} />
-    {!loading && !error && !options.length && <p className="text-sm text-muted">No matching records are available.</p>}
+    {!loading && !error && !options.length && <p className="text-sm text-muted">{kind === 'paper-list' ? 'No published papers match this selection. Publish matching drafts in Question papers or add them to this session later.' : 'No matching records are available.'}</p>}
     <div className="grid max-h-56 gap-1 overflow-y-auto">
       {options.map(option => <label key={option.value} className="flex min-h-11 items-center gap-2 border border-control-line bg-raised px-3 text-sm">
         <input className="size-4 rounded-none accent-[var(--color-highlight)]" type="checkbox" checked={selected.includes(option.value)} disabled={loading || !!error} onChange={event => onChange(event.target.checked ? [...selected, option.value] : selected.filter(id => id !== option.value))} />
@@ -228,6 +228,16 @@ function StructuredField({ kind, value, onChange, criteria }: { kind: string; va
     const tasks = recordsOf(exam.tasks)
     const updateExam = (key: string, next: unknown) => onChange({ ...exam, [key]: next })
     return <fieldset className="grid gap-3 border border-line p-3"><legend className="px-1 text-sm font-bold">Oral exam appointment</legend>
+      {criteria?.program === 'TCF Canada' && !tasks.length && !exam.meetingLink && !exam.totalDurationMinutes &&
+        <button type="button" className={secondary + ' justify-self-start'} onClick={() => onChange({
+          ...exam, meetingLink: 'https://meet.google.com/test-placeholder', totalDurationMinutes: 12,
+          tasks: [
+            { durationMinutes: 2, instructions: 'Présentez-vous et décrivez une activité que vous pratiquez régulièrement.' },
+            { durationMinutes: 6, instructions: 'Vous souhaitez louer un vélo pour le week-end. Après deux minutes de préparation, interrogez le loueur sur les tarifs, le matériel et les conditions de location.' },
+            { durationMinutes: 4, instructions: 'Faut-il limiter la circulation automobile en centre-ville ? Défendez votre opinion avec des exemples.' },
+          ],
+        })}>Load TCF speaking practice (test link)</button>}
+      {exam.meetingLink === 'https://meet.google.com/test-placeholder' && <p role="status">Test placeholder only. Replace it with a real Google Meet link before scheduling.</p>}
       <FieldInput label="Google Meet link" value={exam.meetingLink} onChange={next => updateExam('meetingLink', next)} type="url" />
       <FieldInput label="Scheduled at" value={exam.scheduledAt} onChange={next => updateExam('scheduledAt', next)} type="datetime-local" />
       <FieldInput label="Total duration (minutes)" value={exam.totalDurationMinutes} onChange={next => updateExam('totalDurationMinutes', next)} type="number" />
@@ -375,6 +385,7 @@ function serializeStructured(kind: string, value: unknown): unknown {
       options: recordsOf(question.options).map(option => ({ optionId: textOf(option.optionId), text: textOf(option.text) })),
       ...(question.correctAnswer !== undefined && question.correctAnswer !== '' ? { correctAnswer: question.correctAnswer } : {}),
       points: Number(question.points ?? 1),
+      ...(textOf(question.audioResourceId) ? { audioResourceId: textOf(question.audioResourceId) } : {}),
       ...(textOf(question.resourceKey) ? { resourceKey: textOf(question.resourceKey) } : {}),
     })),
   }))
@@ -507,7 +518,7 @@ export function Editor({ action, path, item, close, done }: { action: Action; pa
           const structuredValue = structured[param.name]
           if (param.optional && Array.isArray(structuredValue) && !structuredValue.length) continue
           if (param.optional && param.kind === 'oral-exam' && (!isItem(structuredValue) || !Object.values(structuredValue).some(entry => entry !== '' && entry != null && (!Array.isArray(entry) || entry.length)))) continue
-          if ((param.kind === 'student-list' || param.kind === 'paper-list') && (!Array.isArray(structuredValue) || !structuredValue.length)) throw new Error(`Select at least one ${param.kind === 'student-list' ? 'student' : 'question paper'}.`)
+          if ((param.kind === 'student-list' || (param.kind === 'paper-list' && !param.optional)) && (!Array.isArray(structuredValue) || !structuredValue.length)) throw new Error(`Select at least one ${param.kind === 'student-list' ? 'student' : 'question paper'}.`)
           data[param.name] = serializeStructured(param.kind ?? '', structuredValue)
           continue
         }
@@ -583,7 +594,7 @@ export function Editor({ action, path, item, close, done }: { action: Action; pa
       const initial = dateValue ?? (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean' ? String(value) : '')
       const fieldKind = kind ?? ''
       const referenceKind = isReferenceKind(fieldKind) ? fieldKind : undefined
-      return <div key={name} className="grid gap-1.5">{label && structuredKinds.has(fieldKind) ? <span className="text-sm">{label}</span> : null}{structuredKinds.has(fieldKind) ? <StructuredField kind={fieldKind} value={structured[name]} onChange={next => setStructured(current => ({ ...current, [name]: next }))} criteria={fieldKind === 'paper-list' || fieldKind === 'student-list' ? referenceCriteria(name, fieldKind === 'paper-list' ? 'paper-reference' : 'student-reference') : undefined} /> : referenceKind ? <ReferenceSelect kind={referenceKind} name={name} label={label ?? human(name)} optional={optional} initial={initial} autoFocus={index === 0} criteria={referenceCriteria(name, referenceKind)} /> : <Label title={label ?? human(name)}>{options ? <select autoFocus={index === 0} name={name} className={field} defaultValue={options.includes(initial) ? initial : optional ? '' : options[0]} required={!optional} onChange={event => { if (['role', 'currentLevel', 'program', 'subject'].includes(name)) setFormContext(current => ({ ...current, [name]: event.target.value })) }}>{optional && <option value="">No selection</option>}{options.map(option => <option key={option} value={option}>{option}</option>)}</select> : kind === 'textarea' ? <textarea autoFocus={index === 0} name={name} className={field} defaultValue={initial} required={!optional} maxLength={maxLength} rows={3} /> : <input autoFocus={index === 0} name={name} type={kind || 'text'} step={['amount', 'score', 'price'].includes(name) ? 'any' : undefined} className={field} defaultValue={kind === 'file' || kind === 'password' ? undefined : initial} minLength={kind === 'password' ? 12 : undefined} required={!optional} onChange={event => { if (name === 'testNumber') setFormContext(current => ({ ...current, testNumber: event.target.value })) }} />}</Label>}</div>
+      return <div key={name} className="grid gap-1.5">{label && structuredKinds.has(fieldKind) ? <span className="text-sm">{label}</span> : null}{structuredKinds.has(fieldKind) ? <StructuredField kind={fieldKind} value={structured[name]} onChange={next => setStructured(current => ({ ...current, [name]: next }))} criteria={fieldKind === 'oral-exam' ? { program: formContext.program } : fieldKind === 'paper-list' || fieldKind === 'student-list' ? referenceCriteria(name, fieldKind === 'paper-list' ? 'paper-reference' : 'student-reference') : undefined} /> : referenceKind ? <ReferenceSelect kind={referenceKind} name={name} label={label ?? human(name)} optional={optional} initial={initial} autoFocus={index === 0} criteria={referenceCriteria(name, referenceKind)} /> : <Label title={label ?? human(name)}>{options ? <select autoFocus={index === 0} name={name} className={field} defaultValue={options.includes(initial) ? initial : optional ? '' : options[0]} required={!optional} onChange={event => { if (['role', 'currentLevel', 'program', 'subject'].includes(name)) setFormContext(current => ({ ...current, [name]: event.target.value })) }}>{optional && <option value="">No selection</option>}{options.map(option => <option key={option} value={option}>{option}</option>)}</select> : kind === 'textarea' ? <textarea autoFocus={index === 0} name={name} className={field} defaultValue={initial} required={!optional} maxLength={maxLength} rows={3} /> : <input autoFocus={index === 0} name={name} type={kind || 'text'} step={['amount', 'score', 'price'].includes(name) ? 'any' : undefined} className={field} defaultValue={kind === 'file' || kind === 'password' ? undefined : initial} minLength={kind === 'password' ? 12 : undefined} required={!optional} onChange={event => { if (name === 'testNumber') setFormContext(current => ({ ...current, testNumber: event.target.value })) }} />}</Label>}</div>
     })}
     </fieldset>
     {generatedCodes && <section className="grid gap-3 border border-line p-3" aria-label="Generated student access codes">
