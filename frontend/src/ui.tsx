@@ -20,10 +20,12 @@ export function Layers({ layers }: { layers: ReadonlyArray<readonly string[]> })
 export function Label({ children, title }: { title: string; children: ReactNode }) {
   return <label className="grid min-w-0 gap-1.5 text-sm"><span className="wrap-anywhere">{title}</span>{children}</label>
 }
-export function Loading({ children = 'Loading…' }: { children?: ReactNode }) {
-  return <div role="status" className="flex min-h-16 items-center justify-center gap-3 py-3 text-sm text-muted">
-    <span aria-hidden="true" className="loading loading-infinity loading-lg text-highlight motion-reduce:hidden" />
-    <span>{children}</span>
+export function Loading({ children = 'Loading…', empty = false }: { children?: ReactNode; empty?: boolean }) {
+  return <div role="status" className="grid min-h-24 place-items-center py-4" title={typeof children === 'string' ? children : undefined}>
+    <svg aria-hidden="true" className={empty ? 'w-14 text-muted' : 'w-20 text-highlight'} viewBox="0 0 100 48" fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round">
+      <path className={empty ? '' : 'infinity-track'} pathLength="100" d="M50 24 C36 6 30 5 23 5 A19 19 0 0 0 23 43 C30 43 36 42 50 24 S70 5 77 5 A19 19 0 0 1 77 43 C70 43 64 42 50 24 Z" />
+    </svg>
+    <span className="sr-only">{children}</span>
   </div>
 }
 export function Notice({ error, success }: { error?: string; success?: string }) {

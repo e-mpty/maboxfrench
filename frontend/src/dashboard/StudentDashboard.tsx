@@ -108,7 +108,7 @@ export function StudentLibrary() {
             className="border-l-2 border-transparent py-1.5 text-sm leading-6 transition-colors hover:border-accent hover:pl-2"
             title={typeof module.description === 'string' ? module.description : undefined}
           >{display(module.title)}</motion.li>)}
-        </ul> : !errors.length && <p className="mt-4 text-sm text-muted">Your syllabus will appear here when it is published.</p>}
+        </ul> : !errors.length && <Loading empty>Your syllabus will appear here when it is published.</Loading>}
       </motion.section>
       <section className="grid min-h-[419px] min-w-0 content-start gap-2 border border-line p-2.5" aria-label="Learning resources">
         {resourceItems.length ? resourceItems.map((resource, index) => {
@@ -131,7 +131,7 @@ export function StudentLibrary() {
             </div>
             <Download id={idOf(resource)} featured />
           </motion.article>
-        }) : !errors.length && <p className="text-sm text-muted">Resources for your level will appear here when they are available.</p>}
+        }) : !errors.length && <Loading empty>Resources for your level will appear here when they are available.</Loading>}
       </section>
     </div>
     {errors.length > 0 && <div className="grid gap-2 px-4 pb-3"><Notice error={errors[0]} /><button className={`${secondary} justify-self-start`} onClick={() => setRevision(value => value + 1)}>Try again</button></div>}

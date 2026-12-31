@@ -273,7 +273,9 @@ function Collection({ role, section, title, endpoint }: { role: Role; section: s
         })}
       </ul>
     )}
-    {!loading && !error && !records.length && <p className={`${panel} p-6 text-muted`}>{search ? 'No records match this search.' : 'No records to display yet.'}</p>}
+    {!loading && !error && !records.length && (search
+      ? <p className={`${panel} p-6 text-muted`}>No records match this search.</p>
+      : <Loading empty>No records to display yet.</Loading>)}
     {pagination(data ?? null) && (pages > 1 || page > 1) && <nav className="flex flex-wrap items-center gap-3" aria-label="Pagination"><button className={secondary} onClick={() => setPage(p => p - 1)} disabled={page <= 1}>Previous</button><p className="text-sm">Page {page} of {Math.max(1, pages)}</p><button className={secondary} onClick={() => setPage(p => p + 1)} disabled={page >= pages}>Next</button></nav>}
   </section>
 }
