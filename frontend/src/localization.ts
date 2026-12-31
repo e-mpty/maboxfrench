@@ -15,6 +15,7 @@ const french: Record<string, string> = {
   'Search': 'Rechercher', 'Clear': 'Effacer', 'Filter': 'Filtrer', 'View details': 'Voir les détails', 'View result': 'Voir le résultat',
   'Download': 'Télécharger', 'Preparing…': 'Préparation…', 'Loading…': 'Chargement…', 'Loading': 'Chargement', 'Try again': 'Réessayer',
   'Create account': 'Créer un compte', 'Create student': 'Créer un compte élève', 'Create teacher': 'Créer un compte enseignant',
+  'Add to batch': 'Ajouter au groupe', 'Batch': 'Groupe', 'Start date': 'Date de début', 'End date': 'Date de fin',
   'Create admin': 'Créer un compte administrateur', 'Edit contact information': 'Modifier les coordonnées',
   'Change account status': 'Modifier le statut du compte', 'Set temporary password': 'Définir un mot de passe temporaire',
   'Archive account': 'Archiver le compte', 'Change password': 'Modifier le mot de passe', 'Password': 'Mot de passe',

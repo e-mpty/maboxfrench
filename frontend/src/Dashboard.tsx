@@ -242,7 +242,7 @@ function Collection({ role, section, title, endpoint }: { role: Role; section: s
         {(role === 'admin' || role === 'teacher') && section === 'attempts' && <button className={secondary} onClick={() => setReviewingAttempt(current => current === idOf(item) ? '' : idOf(item))}>{reviewingAttempt === idOf(item) ? 'Hide answers' : 'Review writing'}</button>}
       </div>
       {(role === 'admin' || (role === 'teacher' && section === 'attempts')) && section === 'attempts' && reviewingAttempt === idOf(item) && <AttemptAnswerReview attemptId={idOf(item)} role={role} />}
-      {editor?.item === item && <Editor key={editor.action.label} action={editor.action} item={item} path={role === 'teacher' && section === 'attempts' ? `/admin/exam-attempts/${idOf(item)}` : `${endpoint}/${idOf(item)}`} close={() => setEditor(undefined)} done={done} />}
+      {editor?.item === item && <Editor key={editor.action.label} action={editor.action} item={item} path={editor.action.endpoint ?? (role === 'teacher' && section === 'attempts' ? `/admin/exam-attempts/${idOf(item)}` : `${endpoint}/${idOf(item)}`)} close={() => setEditor(undefined)} done={done} />}
     </article>)}
     {!loading && !error && !records.length && <p className={`${panel} p-6 text-muted`}>{search ? 'No records match this search.' : 'No records to display yet.'}</p>}
     {pagination(data ?? null) && (pages > 1 || page > 1) && <nav className="flex flex-wrap items-center gap-3" aria-label="Pagination"><button className={secondary} onClick={() => setPage(p => p - 1)} disabled={page <= 1}>Previous</button><p className="text-sm">Page {page} of {Math.max(1, pages)}</p><button className={secondary} onClick={() => setPage(p => p + 1)} disabled={page >= pages}>Next</button></nav>}

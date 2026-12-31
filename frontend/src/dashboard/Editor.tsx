@@ -8,7 +8,7 @@ import type { Role } from '../api'
 type AccessCodeEntry = { student: { firstName?: string; lastName?: string; email?: string } | null; code: string; status: string; generatedAt: string }
 type AccessCodeGeneration = { generated: number; items: AccessCodeEntry[] }
 export type Input = { name: string; label?: string; kind?: string; options?: string[]; optional?: boolean; nullable?: boolean }
-export type Action = { label: string; inputs?: Input[]; method: string; suffix?: string; payload?: Item; confirm?: boolean; file?: boolean; accessCodes?: boolean; disabled?: boolean }
+export type Action = { label: string; inputs?: Input[]; method: string; endpoint?: string; suffix?: string; payload?: Item; confirm?: boolean; file?: boolean; accessCodes?: boolean; disabled?: boolean }
 type ReferenceCriteria = { level?: string; program?: string; testNumber?: number }
 const input = (name: string, kind?: string, optional?: boolean, nullable = false): Input => ({ name, kind, optional, nullable })
 const select = (name: string, options: string[], optional = false): Input => ({ name, options, optional })
@@ -63,7 +63,15 @@ export function rowActions(section: string, item: Item, role: Role = 'admin'): A
       patch('Edit notes', [input('adminNotes', 'textarea')], '/notes'),
       ...(item.status === 'pending' ? [change('Accept request', 'accepted', '/status'), { ...patch('Accept and create student', [input('password', 'password'), input('currentBatch', 'batch-reference', true)], '/status'), payload: { status: 'accepted', createStudent: true } }, change('Reject request', 'rejected', '/status')] : []),
     ]
-    case 'users': case 'students': case 'teachers': case 'admins': return [patch('Edit contact information', identity), patch('Change account status', [select('status', ['active', 'inactive', 'suspended'])], '/status'), { ...patch('Set temporary password', [input('password', 'password')], '/reset-password'), method: 'POST' }, { label: 'Archive account', method: 'PATCH', suffix: '/archive', confirm: true }]
+    case 'users': case 'students': case 'teachers': case 'admins': return [
+      ...(role === 'admin' && item.role === 'student' && item.status === 'active' && !item.currentBatch && !item.currentEnrollment && idOf(item) ? [{
+        ...createActions.enrollments,
+        label: 'Add to batch',
+        endpoint: '/enrollments',
+        payload: { student: idOf(item) },
+        inputs: createActions.enrollments.inputs?.filter(field => field.name !== 'student'),
+      }] : []),
+      patch('Edit contact information', identity), patch('Change account status', [select('status', ['active', 'inactive', 'suspended'])], '/status'), { ...patch('Set temporary password', [input('password', 'password')], '/reset-password'), method: 'POST' }, { label: 'Archive account', method: 'PATCH', suffix: '/archive', confirm: true }]
     case 'batches': return [patch('Edit batch', [input('name'), input('timezone'), input('startDate', 'date'), input('endDate', 'date'), input('teacher', 'teacher-reference', true, true)]), patch('Change batch status', [select('status', ['planned', 'active', 'completed', 'archived'])], '/status')]
     case 'enrollments': return [patch('Change enrollment dates', [input('startDate', 'date'), input('endDate', 'date', true)]), patch('Change enrollment status', [select('status', ['active', 'completed', 'withdrawn'])], '/status')]
     case 'syllabus': return [patch('Edit syllabus', [input('title'), input('description', 'textarea', true), { name: 'modules', label: 'Modules', kind: 'modules', optional: true }]), change('Publish syllabus', 'published'), archive]
