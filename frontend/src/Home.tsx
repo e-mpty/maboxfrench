@@ -410,12 +410,23 @@ return <main id="main" data-node-id="8002:55" data-tablet-node-id="8413:5133" cl
         </div>
       </motion.section>
       <motion.section {...scrollReveal} id="batches" className="scroll-mt-5"><DecorationTitle title={tr('Available batches', language)} /><p className="mx-auto mt-4 max-w-5xl text-center font-mono text-sm md:text-base">Our French courses follow a progressive learning path, with each level building upon the knowledge and skills acquired in the previous one. Before moving to the next level, students must demonstrate a good understanding of the current level through assessments and practical exercises.<br />This ensures that every student develops strong foundations and progresses with confidence.</p><ProgramCards /></motion.section>
-      {!!website.testimonials?.length && <motion.section {...scrollReveal} className="space-y-5">
+      {!!website.testimonials?.length && <motion.section {...scrollReveal} className="min-w-0 space-y-3">
         <DecorationTitle title={tr('What people say', language)} />
-        <div className="flex snap-x gap-4 overflow-x-auto pb-3">{website.testimonials.map((review, index) => { const name = String(review.name ?? ''); const initial = name.trim().slice(0, 1).toLocaleUpperCase(language); return <blockquote key={String(review._id ?? index)} className={`${panel} min-w-[min(85vw,360px)] snap-start p-5`}>
-          <span aria-hidden="true" className="mb-3 grid size-12 place-items-center rounded-full border border-accent bg-raised font-heading text-xl text-highlight">{initial || '?'}</span><p className="text-muted">“{localized(review, 'text', language)}”</p><footer className="mt-3"><strong>{name}</strong>{localized(review, 'role', language) && <span className="ml-2 text-sm text-muted">{localized(review, 'role', language)}</span>}</footer>
-          {typeof review.destinationUrl === 'string' && review.destinationUrl && <a className="mt-3 inline-flex min-h-11 items-center text-highlight hover:underline" href={String(review.destinationUrl)} target="_blank" rel="noopener noreferrer">{language === 'fr' ? 'Voir' : 'View'}</a>}
-        </blockquote> })}</div>
+        <div className="flex snap-x items-start justify-center-safe gap-3 overflow-x-auto pb-1">
+          {website.testimonials.map((review, index) => {
+            const name = String(review.name ?? '')
+            const initial = name.trim().slice(0, 1).toLocaleUpperCase(language)
+            const role = localized(review, 'role', language)
+            return <blockquote key={String(review._id ?? index)} className={`${panel} w-[min(85vw,300px)] max-w-full shrink-0 snap-start p-3 text-sm wrap-anywhere`}>
+              <p className="text-muted">“{localized(review, 'text', language)}”</p>
+              <footer className="mt-2 flex items-center gap-2">
+                <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full border border-accent bg-raised font-heading text-highlight">{initial || '?'}</span>
+                <div className="min-w-0"><strong>{name}</strong>{role && <span className="block text-xs text-muted">{role}</span>}</div>
+                {typeof review.destinationUrl === 'string' && review.destinationUrl && <a className="ml-auto inline-flex min-h-11 shrink-0 items-center text-highlight hover:underline" href={review.destinationUrl} target="_blank" rel="noopener noreferrer">{language === 'fr' ? 'Voir' : 'View'}</a>}
+              </footer>
+            </blockquote>
+          })}
+        </div>
       </motion.section>}      <motion.section {...scrollReveal} id="demo" className="mx-auto max-w-[896px] scroll-mt-5 py-5 md:max-lg:pt-9"><h2 className="mb-6 text-center text-[clamp(1.6rem,4vw,2.25rem)] md:max-lg:text-3xl">Request A Free Demo Class</h2><div className="grid gap-4 lg:grid-cols-[minmax(0,40%)_minmax(0,1fr)] lg:gap-0"><div className="relative mx-auto hidden aspect-[357/659] w-full max-w-[180px] self-start overflow-hidden border border-line bg-canvas lg:block lg:max-w-none" aria-label="Start Demo illustration" role="img"><Art index={6} /></div><AdmissionForm home /></div></motion.section>
     </div>
   </main>

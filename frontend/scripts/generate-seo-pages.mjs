@@ -20,11 +20,23 @@ function replaceMeta(html, attribute, name, content) {
   return html.replace(tag, replacement)
 }
 
+// React replaces this public preview on mount. Keep links usable without JavaScript.
+const links = Object.entries(pages).map(([route, { en }]) => {
+  const label = route === '/' ? 'Mabox French' : en.title.split(' | ')[0]
+  return `<li><a href="${route === '/' ? '/' : route + '/'}">${escapeHtml(label)}</a></li>`
+}).join('\n')
+
 for (const [route, locales] of Object.entries(pages)) {
-  if (route === '/') continue
   const seo = locales.en
-  const canonical = `${origin}${route}/`
-  let html = template
+  const preview = `<main class="mx-auto max-w-3xl p-6">
+    <h1 class="text-3xl">${escapeHtml(seo.title.split(' | ')[0])}</h1>
+    <p class="my-4">${escapeHtml(seo.description)}</p>
+    <p lang="fr" class="my-4">${escapeHtml(locales.fr.description)}</p>
+    <nav aria-label="Mabox French"><ul class="grid gap-2 underline">${links}</ul></nav>
+  </main>`
+  let html = template.replace('<div id="root"></div>', () => `<div id="root">${preview}</div>`)
+  if (!html.includes(preview)) throw new Error(`Missing public preview for ${route}`)
+  const canonical = route === '/' ? `${origin}/` : `${origin}${route}/`
   html = html.replace(/<title>[^<]*<\/title>/i, `<title>${escapeHtml(seo.title)}</title>`)
   html = replaceMeta(html, 'name', 'description', seo.description)
   html = replaceMeta(html, 'property', 'og:title', seo.title)
