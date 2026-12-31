@@ -374,6 +374,30 @@ function WrittenAnswer({ prompt, value, change }: { prompt: string; value: strin
   </div>
 }
 
+function ExerciseIntro({ code, exercise }: { code: string; exercise: Paper['exercises'][number] }) {
+  const useTitles = code === 'EE' || code === 'CE'
+  const number = 'Exercice ' + exercise.exerciseNumber
+  const title = exercise.title?.trim() || exercise.name?.trim()
+  const heading = exercise.contentHeading?.trim()
+  // Earlier generated writing tasks stored both labels in a single title.
+  const combined = useTitles && !heading && title?.match(/^(Tâche \d+|Section [AB]) · (.+)$/i)
+  const primaryLabel = useTitles ? (combined ? combined[1] : title || number) : code
+  const secondaryLabel = useTitles ? (combined ? combined[2] : heading) : number
+  return <>
+    <header className="flex flex-wrap items-center gap-3">
+      <span className="min-w-[110px] max-w-full wrap-anywhere bg-accent px-3 py-2 text-center text-sm text-[#171717] sm:min-w-40">{primaryLabel}</span>
+      {secondaryLabel && <span className="min-w-[110px] max-w-full wrap-anywhere bg-raised px-3 py-2 text-center text-sm sm:min-w-40">{secondaryLabel}</span>}
+      {!useTitles && title && <h2 className="text-xl">{title}</h2>}
+    </header>
+    {((!useTitles && heading) || exercise.content || exercise.instructions) && <fieldset className="grid min-w-0 gap-2 border border-line px-4 pb-4">
+      <legend className="px-2 font-heading font-bold">{code === 'EE' ? 'Sujet' : 'Texte'}</legend>
+      {!useTitles && heading && <h3>{heading}</h3>}
+      {exercise.content && <p className="whitespace-pre-wrap text-muted">{exercise.content}</p>}
+      {exercise.instructions && <p className="whitespace-pre-wrap text-muted">{exercise.instructions}</p>}
+    </fieldset>}
+  </>
+}
+
 export function Test() {
   const { attemptId, code = '' } = useParams()
   const navigate = useNavigate()
@@ -462,8 +486,7 @@ export function Test() {
         {paper.instructions && <p className="whitespace-pre-wrap text-muted">{paper.instructions}</p>}
         {expired && <Notice error="Le temps est écoulé. Retournez à la salle d’examen pour vérifier l’état de votre tentative." />}
         <fieldset disabled={submitting || expired} className="grid min-w-0 gap-8">{paper.exercises.map((exercise, index) => <article key={exercise._id ?? index} className="grid min-w-0 gap-4">
-          <header className="flex flex-wrap items-center gap-3"><span className="min-w-[110px] bg-accent px-3 py-2 text-center text-sm text-[#171717] sm:min-w-40">{code}</span><span className="min-w-[110px] bg-raised px-3 py-2 text-center text-sm sm:min-w-40">Exercice {exercise.exerciseNumber}</span>{(exercise.title || exercise.name) && <h2 className="text-xl">{exercise.title || exercise.name}</h2>}</header>
-          {(exercise.contentHeading || exercise.content || exercise.instructions) && <fieldset className="grid min-w-0 gap-2 border border-line px-4 pb-4"><legend className="px-2 font-heading font-bold">{code === 'EE' ? 'Sujet' : 'Texte'}</legend>{exercise.contentHeading && <h3>{exercise.contentHeading}</h3>}{exercise.content && <p className="whitespace-pre-wrap text-muted">{exercise.content}</p>}{exercise.instructions && <p className="whitespace-pre-wrap text-muted">{exercise.instructions}</p>}</fieldset>}
+          <ExerciseIntro code={code} exercise={exercise} />
           {exercise.questions.map(question => {
             const questionId = questionIdOf(question._id)
             const answerKey = questionAnswerKey(questionId, exercise.exerciseNumber, question.questionNumber)
