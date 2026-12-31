@@ -114,12 +114,12 @@ function useReferenceOptions(kind: ReferenceKind, criteria?: ReferenceCriteria) 
       const id = idOf(item)
       const name = [textOf(item.firstName), textOf(item.lastName)].filter(Boolean).join(' ')
       const label = kind === 'batch-reference'
-        ? `${display(item.name)} Â· ${display(item.level)} Â· ${display(item.status)}`
+        ? `${display(item.name)} · ${display(item.level)} · ${display(item.status)}`
         : kind === 'template-reference'
-          ? `${display(item.program)} Â· Test ${display(item.testNumber)} Â· v${display(item.version)}`
+          ? `${display(item.program)} · Test ${display(item.testNumber)} · v${display(item.version)}`
           : kind === 'paper-reference'
-            ? `${display(item.program)} Â· Test ${display(item.testNumber)} Â· ${display(item.subject)} Â· ${display(item.title)}`
-            : `${name || display(item.email)} Â· ${display(item.email)}${item.currentLevel ? ` Â· ${display(item.currentLevel)}` : ''}`
+            ? `${display(item.program)} · Test ${display(item.testNumber)} · ${display(item.subject)} · ${display(item.title)}`
+            : `${name || display(item.email)} · ${display(item.email)}${item.currentLevel ? ` · ${display(item.currentLevel)}` : ''}`
       return { value: id, label }
     })
     .filter(option => option.value)
@@ -137,7 +137,7 @@ function ReferenceSelect({ kind, name, label, optional, initial, autoFocus, crit
   }, [error, hasCriteria, loading, value, valueAvailable])
   return <div className="grid gap-1.5">
     <Label title={label}><select autoFocus={autoFocus} name={name} className={field} value={value} onChange={event => setValue(event.target.value)} required={!optional} disabled={loading || !!error}>
-      {optional ? <option value="">No selection</option> : <option value="" disabled>{loading ? 'Loading optionsâ€¦' : 'Select an option'}</option>}
+      {optional ? <option value="">No selection</option> : <option value="" disabled>{loading ? 'Loading options…' : 'Select an option'}</option>}
       {unavailableInitial && <option value={initial}>Current linked record</option>}
       {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select></Label>
@@ -159,7 +159,7 @@ function ReferenceListField({ kind, value, onChange, criteria }: { kind: 'paper-
   const label = kind === 'paper-list' ? 'Published question papers' : 'Active students'
   return <fieldset className="grid gap-2">
     <legend className="text-sm">{label}</legend>
-    {loading && <p role="status" className="text-sm text-muted">Loading optionsâ€¦</p>}
+    {loading && <p role="status" className="text-sm text-muted">Loading options…</p>}
     <Notice error={error} />
     {!loading && !error && !options.length && <p className="text-sm text-muted">No matching records are available.</p>}
     <div className="grid max-h-56 gap-1 overflow-y-auto">
@@ -242,7 +242,7 @@ function StructuredField({ kind, value, onChange, criteria }: { kind: string; va
           <div className="grid gap-2 sm:grid-cols-2"><FieldArea label="Prompt" value={question.prompt} onChange={next => updateQuestion('prompt', next)} /><Label title="Question type"><select className={field} value={textOf(question.type ?? 'short_text')} onChange={e => { const type = e.target.value; updateExercise('questions', questions.map((row, i) => { if (i !== questionIndex) return row; const answer = type === 'multiple_choice' ? (Array.isArray(row.correctAnswer) ? row.correctAnswer : row.correctAnswer ? [row.correctAnswer] : []) : type === 'single_choice' ? (Array.isArray(row.correctAnswer) ? row.correctAnswer[0] ?? '' : row.correctAnswer) : ''; return { ...row, type, correctAnswer: answer } })) }}>{['single_choice', 'multiple_choice', 'short_text', 'long_text'].map(type => <option key={type} value={type}>{human(type)}</option>)}</select></Label><FieldInput label="Points" value={question.points ?? 1} onChange={next => updateQuestion('points', next)} type="number" /><FieldInput label="Resource key (optional)" value={question.resourceKey} onChange={next => updateQuestion('resourceKey', next)} /></div>
           {choice && <div className="grid gap-2"><h6 className="text-sm font-bold">Answer options</h6>{options.map((option, optionIndex) => <div key={optionIndex} className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]"><FieldInput label="Option ID" value={option.optionId} onChange={next => updateQuestion('options', options.map((row, i) => i === optionIndex ? { ...row, optionId: next } : row))} required /><FieldInput label="Option text" value={option.text} onChange={next => updateQuestion('options', options.map((row, i) => i === optionIndex ? { ...row, text: next } : row))} required /><button type="button" className={secondary} onClick={() => { const nextOptions = options.filter((_, i) => i !== optionIndex); updateQuestion('options', nextOptions); updateQuestion('correctAnswer', answerIds.filter(id => nextOptions.some(row => row.optionId !== option.optionId && row.optionId === id))) }}>Remove</button></div>)}
             <button type="button" className={secondary} onClick={() => updateQuestion('options', [...options, { optionId: String.fromCharCode(65 + options.length), text: '' }])}>Add option</button>
-             <fieldset className="grid gap-1"><legend className="text-sm">Correct answer{question.type === 'multiple_choice' ? 's' : ''}</legend>{options.map(option => <label key={textOf(option.optionId)} className="flex min-h-10 items-center gap-2 text-sm"><input className={question.type === 'multiple_choice' ? 'size-4 rounded-none accent-[var(--color-highlight)]' : ''} type={question.type === 'multiple_choice' ? 'checkbox' : 'radio'} name={`answer-${exerciseIndex}-${questionIndex}`} checked={answerIds.includes(textOf(option.optionId))} onChange={e => updateQuestion('correctAnswer', question.type === 'multiple_choice' ? (e.target.checked ? [...answerIds, textOf(option.optionId)] : answerIds.filter(id => id !== option.optionId)) : textOf(option.optionId))} />{textOf(option.optionId)} â€” {textOf(option.text) || 'Option text not entered'}</label>)}</fieldset>
+             <fieldset className="grid gap-1"><legend className="text-sm">Correct answer{question.type === 'multiple_choice' ? 's' : ''}</legend>{options.map(option => <label key={textOf(option.optionId)} className="flex min-h-10 items-center gap-2 text-sm"><input className={question.type === 'multiple_choice' ? 'size-4 rounded-none accent-[var(--color-highlight)]' : ''} type={question.type === 'multiple_choice' ? 'checkbox' : 'radio'} name={`answer-${exerciseIndex}-${questionIndex}`} checked={answerIds.includes(textOf(option.optionId))} onChange={e => updateQuestion('correctAnswer', question.type === 'multiple_choice' ? (e.target.checked ? [...answerIds, textOf(option.optionId)] : answerIds.filter(id => id !== option.optionId)) : textOf(option.optionId))} />{textOf(option.optionId)} — {textOf(option.text) || 'Option text not entered'}</label>)}</fieldset>
           </div>}
           <button type="button" className={`${secondary} justify-self-start`} onClick={() => updateExercise('questions', questions.filter((_, i) => i !== questionIndex))}>Remove question</button>
         </fieldset>
@@ -503,7 +503,7 @@ export function Editor({ action, path, item, close, done }: { action: Action; pa
     } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
   }
   const submitLabel = busy
-    ? action.accessCodes ? 'Generatingâ€¦' : 'Savingâ€¦'
+    ? action.accessCodes ? 'Generating…' : 'Saving…'
     : action.accessCodes ? generatedCodes ? 'Refresh codes' : 'Generate codes'
       : action.confirm ? 'Confirm' : 'Save'
   return <form onSubmit={submit} className="my-3 grid min-w-0 gap-3 border border-highlight bg-canvas p-3 sm:p-4">
@@ -519,7 +519,7 @@ export function Editor({ action, path, item, close, done }: { action: Action; pa
       return <div key={name} className="grid gap-1.5">{label && structuredKinds.has(fieldKind) ? <span className="text-sm">{label}</span> : null}{structuredKinds.has(fieldKind) ? <StructuredField kind={fieldKind} value={structured[name]} onChange={next => setStructured(current => ({ ...current, [name]: next }))} criteria={fieldKind === 'paper-list' || fieldKind === 'student-list' ? referenceCriteria(name, fieldKind === 'paper-list' ? 'paper-reference' : 'student-reference') : undefined} /> : referenceKind ? <ReferenceSelect kind={referenceKind} name={name} label={label ?? human(name)} optional={optional} initial={initial} autoFocus={index === 0} criteria={referenceCriteria(name, referenceKind)} /> : <Label title={label ?? human(name)}>{options ? <select autoFocus={index === 0} name={name} className={field} defaultValue={options.includes(initial) ? initial : optional ? '' : options[0]} required={!optional} onChange={event => { if (['role', 'currentLevel', 'program'].includes(name)) setFormContext(current => ({ ...current, [name]: event.target.value })) }}>{optional && <option value="">No selection</option>}{options.map(option => <option key={option} value={option}>{option}</option>)}</select> : kind === 'textarea' ? <textarea autoFocus={index === 0} name={name} className={field} defaultValue={initial} required={!optional} rows={3} /> : <input autoFocus={index === 0} name={name} type={kind || 'text'} step={['amount', 'score'].includes(name) ? 'any' : undefined} className={field} defaultValue={kind === 'file' || kind === 'password' ? undefined : initial} minLength={kind === 'password' ? 12 : undefined} required={!optional} onChange={event => { if (name === 'testNumber') setFormContext(current => ({ ...current, testNumber: event.target.value })) }} />}</Label>}</div>
     })}
     {generatedCodes && <section className="grid gap-3 border border-line p-3" aria-label="Generated student access codes">
-      <p className="font-bold">Codes for {generatedCodes.length} students Â· {newCodesCount} newly generated</p>
+      <p className="font-bold">Codes for {generatedCodes.length} students · {newCodesCount} newly generated</p>
       <p className="text-sm text-muted">Share each code only with the matching student.</p>
       {generatedCodes.length ? generatedCodes.map((entry, index) => {
         const studentName = [entry.student?.firstName, entry.student?.lastName].filter(Boolean).join(' ')

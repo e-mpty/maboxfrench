@@ -11,7 +11,7 @@ export const levels = ['A1', 'A2', 'B1', 'B2', 'TCF Canada', 'TEF Canada']
 export function Icon({ name }: { name: string }) { return <i className={`ri-${name} text-[1.2em] leading-none`} aria-hidden="true" /> }
 export function Asset({ file, alt = '', ...props }: Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> & { file: string }) {
   const [failed, setFailed] = useState('')
-  return failed === file ? alt ? <span className="text-sm text-muted">{alt} â€” image unavailable</span> : null : <img {...props} src={`${import.meta.env.BASE_URL}assets/mabox/${file}`} alt={alt} onError={() => setFailed(file)} />
+  return failed === file ? alt ? <span className="text-sm text-muted">{alt} — image unavailable</span> : null : <img {...props} src={`${import.meta.env.BASE_URL}assets/mabox/${file}`} alt={alt} onError={() => setFailed(file)} />
 }
 export function Layers({ layers }: { layers: ReadonlyArray<readonly string[]> }) {
   const [failed, setFailed] = useState(false)

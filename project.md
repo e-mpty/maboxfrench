@@ -2,7 +2,7 @@
 
 
 
-# Production Institute Management API â€“ Master Specification
+# Production Institute Management API – Master Specification
 
 **Document type:** Official API implementation specification\
 **Project:** French Language Institute Management System\
@@ -73,20 +73,20 @@ Recommended structure:
 
 ```
 src/
-â”œâ”€â”€ config/
-â”œâ”€â”€ models/
-â”œâ”€â”€ routes/
-â”œâ”€â”€ controllers/
-â”œâ”€â”€ services/
-â”œâ”€â”€ middleware/
-â”œâ”€â”€ validators/
-â”œâ”€â”€ utils/
-â”œâ”€â”€ constants/
-â”œâ”€â”€ jobs/
-â”œâ”€â”€ storage/
-â”œâ”€â”€ docs/
-â”œâ”€â”€ tests/
-â””â”€â”€ app.js
+├── config/
+├── models/
+├── routes/
+├── controllers/
+├── services/
+├── middleware/
+├── validators/
+├── utils/
+├── constants/
+├── jobs/
+├── storage/
+├── docs/
+├── tests/
+└── app.js
 
 server.js
 ```
@@ -722,10 +722,10 @@ GRAMMAIRE
 For B1, B2, TCF Canada, and TEF Canada, each test contains four subjects:
 
 ```
-EE â€“ Expression Ã©crite
-EO â€“ Expression orale
-CE â€“ ComprÃ©hension Ã©crite
-CO â€“ ComprÃ©hension orale
+EE – Expression écrite
+EO – Expression orale
+CE – Compréhension écrite
+CO – Compréhension orale
 ```
 
 Each of these four subjects is marked out of 25.
@@ -822,7 +822,7 @@ It is not an individual student's examination.
       "subjects": [
         {
           "code": "EE",
-          "name": "Expression Ã©crite",
+          "name": "Expression écrite",
           "maximumScore": 25,
           "gradingType": "manual"
         },
@@ -834,13 +834,13 @@ It is not an individual student's examination.
         },
         {
           "code": "CE",
-          "name": "ComprÃ©hension Ã©crite",
+          "name": "Compréhension écrite",
           "maximumScore": 25,
           "gradingType": "automatic"
         },
         {
           "code": "CO",
-          "name": "ComprÃ©hension orale",
+          "name": "Compréhension orale",
           "maximumScore": 25,
           "gradingType": "automatic"
         }
@@ -852,7 +852,7 @@ It is not an individual student's examination.
       "subjects": [
         {
           "code": "EE",
-          "name": "Expression Ã©crite",
+          "name": "Expression écrite",
           "maximumScore": 25,
           "gradingType": "manual"
         },
@@ -864,13 +864,13 @@ It is not an individual student's examination.
         },
         {
           "code": "CE",
-          "name": "ComprÃ©hension Ã©crite",
+          "name": "Compréhension écrite",
           "maximumScore": 25,
           "gradingType": "automatic"
         },
         {
           "code": "CO",
-          "name": "ComprÃ©hension orale",
+          "name": "Compréhension orale",
           "maximumScore": 25,
           "gradingType": "automatic"
         }
@@ -946,7 +946,7 @@ A question paper may contain:
   "program": "B1",
   "testNumber": 1,
   "subject": "CE",
-  "title": "B1 ComprÃ©hension Ã©crite â€“ Test 1",
+  "title": "B1 Compréhension écrite – Test 1",
   "instructions": "Read each passage and answer the questions.",
   "durationMinutes": 60,
   "exercises": [
@@ -1172,7 +1172,7 @@ Store a one-way hash for validation and an authenticated encrypted copy for admi
 Example:
 
 ```
-Scheduled access window: 5:00 PM â€“ 7:00 PM
+Scheduled access window: 5:00 PM – 7:00 PM
 ```
 
 A student may enter during this window.
@@ -1244,7 +1244,7 @@ Use a reliable server-side job or scheduled processing mechanism, with the datab
 
 ---
 
-# 18. Expression Ã‰crite (EE)
+# 18. Expression Écrite (EE)
 
 Subject code:
 
@@ -1252,7 +1252,7 @@ Subject code:
 EE
 ```
 
-Expression Ã©crite is a manually graded subject.
+Expression écrite is a manually graded subject.
 
 The student writes responses directly in the examination interface.
 
@@ -1354,7 +1354,7 @@ The API must store the score, grading status, grader, grading date, and any admi
 
 ---
 
-# 19. ComprÃ©hension Ã‰crite (CE)
+# 19. Compréhension Écrite (CE)
 
 Subject code:
 
@@ -1460,7 +1460,7 @@ The conversion from the raw number of correct answers to a score out of 25 must 
 A proportional conversion is recommended:
 
 ```
-(raw correct answers / total scored questions) Ã— 25
+(raw correct answers / total scored questions) × 25
 ```
 
 Round to two decimal places if this policy is approved.
@@ -1579,7 +1579,7 @@ The score is visible to the student only after administrator confirmation.
 
 ---
 
-# 21. ComprÃ©hension Orale (CO)
+# 21. Compréhension Orale (CO)
 
 Subject code:
 

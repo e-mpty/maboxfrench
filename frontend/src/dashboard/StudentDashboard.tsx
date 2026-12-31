@@ -18,7 +18,7 @@ export function Download({ id, featured = false }: { id: string; featured?: bool
       if (destination.protocol !== 'https:' && destination.protocol !== 'http:') throw new Error('Invalid download link.')
       window.location.assign(destination.href)
     } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
-  }}>{featured ? <Asset file="f3a5262264412264.svg" className="size-6" /> : <Icon name="download-line" />}{busy ? 'Preparingâ€¦' : 'Download'}</button><Notice error={error} /></>
+  }}>{featured ? <Asset file="f3a5262264412264.svg" className="size-6" /> : <Icon name="download-line" />}{busy ? 'Preparing…' : 'Download'}</button><Notice error={error} /></>
 }
 
 export function PaymentBillDownload({ id, label = 'Download payment bill' }: { id: string; label?: string }) {
@@ -33,7 +33,7 @@ export function PaymentBillDownload({ id, label = 'Download payment bill' }: { i
     } catch (reason) { setError((reason as Error).message) }
     finally { setBusy(false) }
   }
-  return <span className="inline-grid gap-1"><button type="button" className={secondary} disabled={busy} onClick={download}>{busy ? 'Preparing PDFâ€¦' : label}</button>{error && <span role="alert" className="text-xs text-red-500">{error}</span>}</span>
+  return <span className="inline-grid gap-1"><button type="button" className={secondary} disabled={busy} onClick={download}>{busy ? 'Preparing PDF…' : label}</button>{error && <span role="alert" className="text-xs text-red-500">{error}</span>}</span>
 }
 
 export function PaymentBillUpload({ id, hasBill, onUploaded }: { id: string; hasBill: boolean; onUploaded: () => void }) {
@@ -57,7 +57,7 @@ export function PaymentBillUpload({ id, hasBill, onUploaded }: { id: string; has
     } catch (reason) { setError((reason as Error).message) }
     finally { setBusy(false) }
   }
-  return <form className="grid gap-1 border-t border-line pt-2" onSubmit={submit}><label className="grid gap-1 text-xs text-muted">{hasBill ? 'Replace payment bill (PDF)' : 'Upload payment bill (PDF)'}<input className={`${field} text-sm`} type="file" accept="application/pdf,.pdf" onChange={event => { setFile(event.target.files?.[0] ?? null); setMessage(''); setError('') }} /></label><button className={secondary} type="submit" disabled={busy || !file}>{busy ? 'Uploadingâ€¦' : hasBill ? 'Replace bill' : 'Upload bill'}</button>{message && <p role="status" className="text-xs text-muted">{message}</p>}{error && <p role="alert" className="text-xs text-red-500">{error}</p>}</form>
+  return <form className="grid gap-1 border-t border-line pt-2" onSubmit={submit}><label className="grid gap-1 text-xs text-muted">{hasBill ? 'Replace payment bill (PDF)' : 'Upload payment bill (PDF)'}<input className={`${field} text-sm`} type="file" accept="application/pdf,.pdf" onChange={event => { setFile(event.target.files?.[0] ?? null); setMessage(''); setError('') }} /></label><button className={secondary} type="submit" disabled={busy || !file}>{busy ? 'Uploading…' : hasBill ? 'Replace bill' : 'Upload bill'}</button>{message && <p role="status" className="text-xs text-muted">{message}</p>}{error && <p role="alert" className="text-xs text-red-500">{error}</p>}</form>
 }
 
 export function StudentLibrary() {
@@ -79,7 +79,7 @@ export function StudentLibrary() {
     const size = typeof file.size === 'number' && file.size > 0
       ? file.size < 1_000_000 ? `${Math.max(1, Math.round(file.size / 1000))} KB` : `${(file.size / 1_000_000).toFixed(1)} MB`
       : ''
-    return [human(String(resource.type ?? 'document')), size].filter(Boolean).join(' Â· ')
+    return [human(String(resource.type ?? 'document')), size].filter(Boolean).join(' · ')
   }
 
   return <section className="min-w-0">
@@ -132,24 +132,24 @@ export function StudentLibrary() {
         }) : !loading && <p className="text-sm text-muted">Resources for your level will appear here when they are available.</p>}
       </section>
     </div>
-    {loading && <p role="status" className="px-4 pb-3 text-sm text-muted">Loading your learning libraryâ€¦</p>}
+    {loading && <p role="status" className="px-4 pb-3 text-sm text-muted">Loading your learning library…</p>}
     {errors.length > 0 && <div className="grid gap-2 px-4 pb-3"><Notice error={errors[0]} /><button className={`${secondary} justify-self-start`} onClick={() => setRevision(value => value + 1)}>Try again</button></div>}
   </section>
 }
 
-const resultLabels: Record<string, string> = { EE: 'Expression Ã©crite', CE: 'ComprÃ©hension Ã©crite', CO: 'ComprÃ©hension orale', EO: 'Expression orale', GRAMMAIRE: 'Grammaire' }
+const resultLabels: Record<string, string> = { EE: 'Expression écrite', CE: 'Compréhension écrite', CO: 'Compréhension orale', EO: 'Expression orale', GRAMMAIRE: 'Grammaire' }
 function shortDate(value: unknown, includeYear = true) {
   if (typeof value !== 'string' && typeof value !== 'number' && !(value instanceof Date)) return ''
   const date = value instanceof Date ? value : new Date(value)
   return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(undefined, { day: '2-digit', month: 'short', ...(includeYear ? { year: 'numeric' } : {}) }).format(date)
 }
 export function currencyValue(value: unknown, currency: string) {
-  if (typeof value !== 'number') return 'â€”'
+  if (typeof value !== 'number') return '—'
   try { return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 0 }).format(value) }
   catch { return `${currency} ${value.toLocaleString()}` }
 }
 function scoreOutOfTen(score: unknown, maximum: unknown) {
-  if (typeof score !== 'number') return 'â€”'
+  if (typeof score !== 'number') return '—'
   return typeof maximum === 'number' && maximum > 0 ? (score / maximum * 10).toFixed(1) : String(score)
 }
 function resultTime(item: Item) {
@@ -210,19 +210,19 @@ export function StudentOverview() {
   const remainingDays = Number.isFinite(endTime) ? Math.max(0, Math.ceil((endTime - Date.now()) / 86_400_000)) : null
   const latestScore = typeof latestResult?.totalScore === 'number'
     ? scoreOutOfTen(latestResult.totalScore, latestResult.maximumScore)
-    : currentLevel || 'â€”'
+    : currentLevel || '—'
   const latestScoreDetail = latestResult
-    ? `${currentLevel || display(latestResult.program)} Â· ${trendLabel}`
+    ? `${currentLevel || display(latestResult.program)} · ${trendLabel}`
     : 'Published results will appear here'
 
   return <section className="grid min-w-0 gap-4 p-3 sm:p-4">
     <Notice error={error} />
-    {loading && <p role="status" className="text-sm text-muted">Loading your dashboardâ€¦</p>}
+    {loading && <p role="status" className="text-sm text-muted">Loading your dashboard…</p>}
     {error && <button className={`${secondary} justify-self-start`} onClick={() => setRevision(value => value + 1)}>Try again</button>}
     {data && <>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[1.2fr_1.2fr_1fr]">
         <motion.article initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="grid min-h-[111px] content-center border border-line bg-raised px-3 py-2">
-          <p className="truncate font-heading text-5xl font-bold tabular-nums">{spending ? currencyValue(spending[1], spending[0]) : 'â€”'}</p>
+          <p className="truncate font-heading text-5xl font-bold tabular-nums">{spending ? currencyValue(spending[1], spending[0]) : '—'}</p>
           <p className="flex items-center gap-2 text-sm text-muted"><Asset file="5d42e8ebcd088b09.svg" className="size-6" />Spending</p>
         </motion.article>
         <motion.article initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: 0.04 }} className="grid min-h-[111px] content-center border border-line bg-raised px-3 py-2">
@@ -251,7 +251,7 @@ export function StudentOverview() {
             <h3 className="text-sm">My current subscription</h3>
             <p className="truncate font-heading text-3xl font-bold">{enrollment && latestPayment && typeof latestPayment.amount === 'number' && typeof latestPayment.currency === 'string' ? currencyValue(latestPayment.amount, latestPayment.currency) : enrollment ? courseCode : 'No active subscription'}</p>
             {enrollment ? <>
-              <p className="text-sm text-muted">Date: {enrollmentStart || 'â€”'} to {enrollmentEnd || 'Ongoing'}</p>
+              <p className="text-sm text-muted">Date: {enrollmentStart || '—'} to {enrollmentEnd || 'Ongoing'}</p>
               <p className="text-sm text-muted">{remainingDays === null ? 'No end date set' : `Remaining days: ${remainingDays}`}</p>
               <p className="text-sm text-muted">{typeof latestPayment?.description === 'string' ? latestPayment.description : `Status: ${human(String(enrollment.status ?? 'active'))}`}</p>
             </> : <p className="text-sm text-muted">Your active course subscription will appear here.</p>}
@@ -260,8 +260,8 @@ export function StudentOverview() {
           </article>
           <article className="grid gap-2 border border-line p-3 sm:p-4">
             <h3 className="text-sm">Progression</h3>
-            <p className="font-heading text-3xl font-bold tabular-nums">{progression ? scoreOutOfTen(progression.combinedScore, progression.maximumScore) : currentLevel || 'â€”'}</p>
-            <p className="text-sm text-muted">{progression ? `${display(progression.program)} Â· ${human(String(progression.outcome ?? ''))}` : 'Published test results will update your progression.'}</p>
+            <p className="font-heading text-3xl font-bold tabular-nums">{progression ? scoreOutOfTen(progression.combinedScore, progression.maximumScore) : currentLevel || '—'}</p>
+            <p className="text-sm text-muted">{progression ? `${display(progression.program)} · ${human(String(progression.outcome ?? ''))}` : 'Published test results will update your progression.'}</p>
           </article>
         </div>
       </div>
@@ -274,7 +274,7 @@ export function StudentOverview() {
           return <motion.article key={number} initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: number * 0.04 }} className="grid content-start gap-3 border border-line p-3 sm:p-4">
             <header className="flex items-start justify-between gap-3 border-b border-line pb-2">
               <div><h3 className="font-heading text-5xl font-bold uppercase">Test{number}</h3><p className="text-2xl font-bold text-success">{currentLevel || (typeof result?.program === 'string' ? result.program : 'French')}</p></div>
-              <p className="font-heading text-5xl font-bold tabular-nums text-info">{result ? scoreOutOfTen(result.totalScore, result.maximumScore) : 'â€”'}</p>
+              <p className="font-heading text-5xl font-bold tabular-nums text-info">{result ? scoreOutOfTen(result.totalScore, result.maximumScore) : '—'}</p>
             </header>
             {subjects.length ? <ul className="grid gap-2">{subjects.map((subject, index) => {
               const label = typeof subject.name === 'string' && subject.name.trim() ? subject.name : resultLabels[String(subject.code)] ?? human(String(subject.code ?? 'Subject'))
@@ -294,9 +294,9 @@ export function StudentResult() {
   const [revision, setRevision] = useState(0)
   const { data, error, loading } = useData<Item>(`/student/exam-results/${encodeURIComponent(id ?? '')}`, revision)
   const subjects = Array.isArray(data?.subjects) ? data.subjects.filter(isItem) : []
-  return <Page title="Exam results" intro={data ? `${display(data.program)} Â· Test ${display(data.testNumber)}` : undefined}>
+  return <Page title="Exam results" intro={data ? `${display(data.program)} · Test ${display(data.testNumber)}` : undefined}>
     <Link className={secondary} to="/student/results">Back to results</Link>
-    <div className="mt-4 grid gap-5"><Notice error={error} />{loading && <p role="status">Loading resultâ€¦</p>}{error && <button className={`${secondary} justify-self-start`} onClick={() => setRevision(v => v + 1)}>Try again</button>}
+    <div className="mt-4 grid gap-5"><Notice error={error} />{loading && <p role="status">Loading result…</p>}{error && <button className={`${secondary} justify-self-start`} onClick={() => setRevision(v => v + 1)}>Try again</button>}
     {data && <><header className={`${panel} p-5`}><h2 className="text-2xl">Overall result</h2><p className="mt-1 text-muted">{human(String(data.status ?? ''))}</p><p className="mt-3 font-heading text-5xl font-bold">{typeof data.totalScore === 'number' ? data.totalScore : 'Pending'}</p></header>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{subjects.map(subject => {
       const code = String(subject.code ?? '')
