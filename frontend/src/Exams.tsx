@@ -76,9 +76,9 @@ export function Exams() {
     <section className="mx-auto grid max-w-[1060px] items-center justify-items-center gap-2 py-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-5">
       <div role="img" aria-label="A student taking an online test" className="relative aspect-square w-full max-w-[300px] overflow-hidden md:max-w-[500px]"><Layers layers={examArt} /></div>
       <div className="grid justify-items-center gap-4 pb-5 text-center md:gap-6">
-        <p className="font-serif font-bold italic">{language === 'fr' ? 'Une pratique interactive' : 'Experience interactive practice'}</p>
+        <p className="font-heading font-bold italic">{language === 'fr' ? 'Une pratique interactive' : 'Experience interactive practice'}</p>
         <h1 className="text-[clamp(4.25rem,10vw,8rem)] leading-[.9] text-highlight">{language === 'fr' ? 'EXAMEN' : 'EXAM'}</h1>
-        <p className="font-serif font-bold italic text-muted">{language === 'fr' ? 'Pratiquez le français en ligne' : 'Practice your French online'}</p>
+        <p className="font-heading font-bold italic text-muted">{language === 'fr' ? 'Pratiquez le français en ligne' : 'Practice your French online'}</p>
         <div className="flex flex-wrap justify-center gap-3 lg:gap-7"><Link to="/pricing" className={primary}>{language === 'fr' ? 'Choisir une formule' : 'Subscribe now to start'}</Link><Link to={session?.role === 'student' ? room : session ? `/${session.role}` : '/login'} state={!session ? { from: room } : undefined} className={`${secondary} !border-ink !bg-transparent`}><Asset file="37aab8163e0974ec.svg" className="size-6 [html[data-theme=mabox-light]_&]:invert" />{session?.role === 'student' ? (language === 'fr' ? 'Salle d’examen' : 'Access Exam Room') : session ? (language === 'fr' ? 'Tableau de bord' : 'Open Dashboard') : (language === 'fr' ? 'Connexion à la salle d’examen' : 'Login To Access Exam Room')}</Link></div>
       </div>
     </section>
@@ -130,7 +130,7 @@ export function AccessRoom() {
           <p className="text-muted">{data.studentOutcome === 'in_progress' ? 'La période d’accès est terminée, mais votre tentative commencée reste active.' : data.studentOutcome === 'completed' ? 'La période d’examen est terminée. Vos réponses ont été transmises à l’examinateur.' : 'La période d’examen est terminée et aucune épreuve n’a été commencée.'}</p>
           {data.studentOutcome === 'in_progress' && data.studentAttemptId && <Link className={primary} to={lobbyPath(data.studentAttemptId)}>Resume exam</Link>}
         </motion.section> : downloadable ? <PrintPapers program={data.program} /> : <form className="mx-auto grid w-full max-w-[409px] gap-3" onSubmit={e => { void action(e) }}>
-          <div className={`${panel} p-3`}><Label title="Exam access code"><input className={`${field} bg-canvas font-mono`} value={code} onChange={e => setCode(e.target.value.toUpperCase())} required minLength={10} maxLength={16} pattern="(?:A1|A2|B1|B2|TCF|TEF)T[12]-[A-Z0-9]{6}" autoComplete="off" spellCheck={false} placeholder="B2T2-AVDN3Q" /></Label></div>
+          <div className={`${panel} p-3`}><Label title="Exam access code"><input className={`${field} bg-canvas font-sans`} value={code} onChange={e => setCode(e.target.value.toUpperCase())} required minLength={10} maxLength={16} pattern="(?:A1|A2|B1|B2|TCF|TEF)T[12]-[A-Z0-9]{6}" autoComplete="off" spellCheck={false} placeholder="B2T2-AVDN3Q" /></Label></div>
           <button className={primary} disabled={busy}>{busy ? 'Veuillez patienter…' : 'Commencer mon examen'}</button>
         </form>}
       </>}
@@ -368,9 +368,9 @@ function WrittenAnswer({ prompt, value, change }: { prompt: string; value: strin
     requestAnimationFrame(() => { el.focus(); el.setSelectionRange(cursor, cursor); selection.current = { start: cursor, end: cursor } })
   }
   return <div className="grid gap-3">
-    <div className="flex flex-wrap justify-center gap-1" role="group" aria-label="French characters">{accents.map(character => <button key={character} type="button" className="grid size-11 place-items-center border border-line bg-panel font-inter text-sm hover:border-highlight hover:bg-raised" aria-label={`Insert ${character}`} onClick={() => insert(character)}>{character}</button>)}</div>
+    <div className="flex flex-wrap justify-center gap-1" role="group" aria-label="French characters">{accents.map(character => <button key={character} type="button" className="grid size-11 place-items-center border border-line bg-panel font-sans text-sm hover:border-highlight hover:bg-raised" aria-label={`Insert ${character}`} onClick={() => insert(character)}>{character}</button>)}</div>
     <Label title={prompt}><textarea ref={textarea} onSelect={e => { selection.current = { start: e.currentTarget.selectionStart, end: e.currentTarget.selectionEnd } }} className={`${field} min-h-44`} placeholder="Start writing…" value={value} onChange={e => change(e.target.value)} /></Label>
-    <p className="font-inter text-sm text-muted"><strong className="font-inter font-normal text-ink">{wordCount}</strong> {wordCount === 1 ? 'mot' : 'mots'}</p>
+    <p className="font-sans text-sm text-muted"><strong className="font-sans font-normal text-ink">{wordCount}</strong> {wordCount === 1 ? 'mot' : 'mots'}</p>
   </div>
 }
 

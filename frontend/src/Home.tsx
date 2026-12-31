@@ -243,6 +243,18 @@ function activeWorkspaceTitle(pathname: string) {
 }
 
 function Footer({ light, compact, width, home }: { light: boolean; compact: boolean; width: string; home: boolean }) {
+  const [year, setYear] = useState(() => new Date().getFullYear())
+  useEffect(() => {
+    let timer: number
+    function scheduleUpdate() {
+      const now = new Date()
+      setYear(now.getFullYear())
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+      timer = window.setTimeout(scheduleUpdate, midnight.getTime() - now.getTime())
+    }
+    scheduleUpdate()
+    return () => window.clearTimeout(timer)
+  }, [])
   const content = useWebsiteContent()
   const language = useLanguage()
   const socials = content.social ?? []
@@ -251,7 +263,7 @@ function Footer({ light, compact, width, home }: { light: boolean; compact: bool
     <div className="min-w-0 space-y-2 text-subtle md:row-span-2 xl:row-span-1"><Link to="/" className="inline-flex min-h-11 items-center"><Asset file={light ? '0ee5f5968be01bce.svg' : a.Maboxfrench111} alt="Mabox French" /></Link><p>{language === 'fr' ? 'Apprenez le français en travaillant ou en étudiant' : 'Learn French while doing your job or your studies'}</p>{socials.length > 0 && <nav className="flex flex-wrap gap-2" aria-label="Mabox French social channels">{socials.map((item, index) => <a key={String(item._id ?? index)} className="grid size-11 place-items-center bg-accent text-on-accent hover:bg-accent-hover" aria-label={String(item.platform)} href={String(item.url)} target="_blank" rel="noopener noreferrer"><Icon name={socialIconName(item.icon)} /></a>)}</nav>}</div>
     {contacts.length > 0 && <div className="grid content-start text-subtle"><h2 className="text-2xl text-accent">{language === 'fr' ? 'Contact' : 'Contact'}</h2><p className="max-w-xs text-sm text-muted">{language === 'fr' ? 'Pour toute question sur les cours, les abonnements ou les examens, contactez-nous.' : 'For help with classes, subscriptions, or exams, contact us.'}</p>{contacts.map((item, index) => { const value = String(item.value ?? ''); const type = String(item.type ?? ''); const label = localized(item, 'label', language); return <a key={String(item._id ?? index)} className="flex min-h-11 items-center gap-2 hover:text-highlight" href={type === 'email' ? `mailto:${value}` : `tel:${value.replace(/[^+\d]/g, '')}`}>{type === 'email' ? <Asset file={light ? '9a23b8409db8d6a1.svg' : a.LucideMail1} className="size-5" /> : <span className="grid size-5 place-items-center"><Icon name="phone-line" /></span>}{label && <span>{label}:</span>}{value}</a> })}<p className="flex min-h-11 items-center gap-2"><Icon name="time-line" />Mon/Sat - 10AM/7PM</p></div>}
     <div className="grid content-start text-subtle"><h2 className="text-2xl text-accent">{language === 'fr' ? 'Liens utiles' : 'Quick links'}</h2><Link to="/about" className="flex min-h-11 items-center hover:text-highlight">{language === 'fr' ? 'À propos' : 'About Us'}</Link><Link to="/resources" className="flex min-h-11 items-center hover:text-highlight">{language === 'fr' ? 'Ressources' : 'Resources'}</Link><Link to="/exams" className="flex min-h-11 items-center hover:text-highlight">{language === 'fr' ? 'Examens' : 'Exams'}</Link><Link to="/privacy" className="flex min-h-11 items-center hover:text-highlight">{language === 'fr' ? 'Politique de confidentialité' : 'Privacy Policy'}</Link></div>
-  </div>}<p className="border-t border-line py-3 text-center text-sm text-muted">Copyright © {new Date().getFullYear()} Mabox French. All rights reserved.</p></footer>
+  </div>}<p className="border-t border-line py-3 text-center text-sm text-muted">Copyright © {year} Mabox French. All rights reserved.</p></footer>
 }
 function DecorationTitle({ title, id }: { title: string; id?: string }) {
   const [first = '', ...rest] = [...title.trim()]

@@ -47,12 +47,12 @@ export async function rotateRefreshToken(token) {
 
 export async function requestAdminPasswordReset(email) {
   if (!env.RESEND_API_KEY || !env.RESEND_FROM_EMAIL || !env.ADMIN_RESET_URL) throw new HttpError(503, 'PASSWORD_RECOVERY_UNAVAILABLE', 'Administrator password recovery is not configured');
-  const user = await User.findOne({ email: email.toLowerCase(), role: 'admin', status: 'active' });
+  const user = await User.findOne({ email: email.toLowerCase(), role: 'admin', status: 'active', archivedAt: null }).select('+tokenVersion');
   if (!user) return;
   const rawToken = randomBytes(32).toString('base64url');
   const tokenHash = createHash('sha256').update(rawToken).digest('hex');
   const expiresAt = new Date(Date.now() + 15 * 60_000);
-  const reset = await PasswordReset.create({ user: user._id, tokenHash, expiresAt });
+  const reset = await PasswordReset.create({ user: user._id, tokenVersion: user.tokenVersion, tokenHash, expiresAt });
   const resetUrl = new URL(env.ADMIN_RESET_URL);
   resetUrl.searchParams.set('token', rawToken);
   try {
@@ -65,17 +65,21 @@ export async function requestAdminPasswordReset(email) {
 
 export async function consumeAdminPasswordReset(rawToken, newPassword) {
   const tokenHash = createHash('sha256').update(rawToken).digest('hex');
-  const session = await User.startSession();
-  try {
-    await session.withTransaction(async () => {
-      const reset = await PasswordReset.findOneAndUpdate({ tokenHash, expiresAt: { $gt: new Date() }, consumedAt: null }, { $set: { consumedAt: new Date() } }, { new: true, session });
-      if (!reset) throw new HttpError(400, 'INVALID_RESET_TOKEN', 'Reset token is invalid or expired');
-      const user = await User.findOne({ _id: reset.user, role: 'admin', status: 'active' }).select('+tokenVersion').session(session);
-      if (!user) throw new HttpError(400, 'INVALID_RESET_TOKEN', 'Reset token is invalid or expired');
-      user.passwordHash = await argon2.hash(newPassword, { type: argon2.argon2id });
-      user.tokenVersion += 1;
-      await user.save({ session });
-      await PasswordReset.deleteMany({ user: user._id }).session(session);
-    });
-  } finally { await session.endSession(); }
+  const invalid = new HttpError(400, 'INVALID_RESET_TOKEN', 'Reset token is invalid or expired. Request a new link.');
+  const reset = await PasswordReset.findOne({ tokenHash, expiresAt: { $gt: new Date() }, consumedAt: null });
+  if (!reset || !Number.isInteger(reset.tokenVersion)) throw invalid;
+
+  const passwordHash = await argon2.hash(newPassword, { type: argon2.argon2id });
+  if (reset.expiresAt <= new Date()) throw invalid;
+
+  // Advancing the version atomically invalidates all outstanding links and sessions.
+  // Legacy accounts may have no stored version until their first password change.
+  const result = await User.updateOne({
+    _id: reset.user, role: 'admin', status: 'active', archivedAt: null,
+    tokenVersion: reset.tokenVersion === 0 ? { $in: [0, null] } : reset.tokenVersion
+  }, {
+    $set: { passwordHash, mustChangePassword: false },
+    $inc: { tokenVersion: 1 }
+  });
+  if (!result.modifiedCount) throw invalid;
 }
