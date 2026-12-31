@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { ExamAttempt, TestTemplate } from '../../models/exam.js';
 import { usageSummary } from '../../services/gemini-exams.js';
-import { generatePaper, generationInput, writingContext, reviewWriting, requireOpenResult } from '../../services/exam-assistance.js';
+import { previewInput, previewPaper, generatePaper, generationInput, writingContext, reviewWriting, requireOpenResult } from '../../services/exam-assistance.js';
 import { objectIdSchema } from '../../utils/validation.js';
 import { HttpError } from '../../utils/http-error.js';
 import { admin, audit } from './support.js';
@@ -18,6 +18,18 @@ async function once(key, operation) {
 
 router.get('/admin/exam-assistance/usage', admin, async (req, res) => {
   res.json({ success: true, data: await usageSummary() });
+});
+
+router.post('/admin/exam-assistance/preview', admin, async (req, res) => {
+  const input = previewInput.parse(req.body);
+  const data = await once('paper:' + req.user.id, async () => {
+    const usage = await usageSummary();
+    if (usage.enabled && usage.limit - usage.requests < (input.subject === 'CE' ? 4 : 1)) {
+      throw new HttpError(429, 'EXAM_API_LIMIT', 'Insufficient requests remaining for this paper.');
+    }
+    return previewPaper(input);
+  });
+  res.json({ success: true, data });
 });
 
 router.post('/admin/exam-assistance/papers', admin, async (req, res) => {

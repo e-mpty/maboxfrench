@@ -1,4 +1,4 @@
-import { PaperGenerator, WritingReview } from './dashboard/ExamAssistance'
+import { WritingReview } from './dashboard/ExamAssistance'
 ﻿import { useEffect, useState, type FormEvent } from 'react'
 import { useRef } from 'react'
 import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
@@ -227,10 +227,6 @@ function Collection({ role, section, title, endpoint }: { role: Role; section: s
   function done() { setEditor(undefined); setVersion(v => v + 1); setSuccess('Changes saved.') }
   return <section className="grid min-w-0 gap-4">
     <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-2xl">{title}</h2>{create && <button className={primary} onClick={() => { setEditor({ action: create }); setSuccess('') }}><Icon name="add-line" />{create.label}</button>}</div>
-    {role === 'admin' && section === 'papers' && <PaperGenerator created={name => {
-      setQuery(''); setSearch(''); setPage(1); done()
-      setSuccess((language === 'fr' ? 'Brouillon enregistré · ' : 'Draft saved · ') + name)
-    }} />}
     {section !== 'overview' && section !== 'profile' && <div className="grid gap-1"><div className="flex flex-wrap gap-2"><input className={`${field} basis-44 flex-1`} aria-label={`Search ${title.toLowerCase()}`} value={query} onChange={e => { setQuery(e.target.value); setPage(1) }} placeholder={collectionSection === 'users' ? 'Search by name or email' : `Search ${title.toLowerCase()}`} />{query && <button type="button" className={secondary} onClick={() => { setQuery(''); setSearch(''); setPage(1) }}>Clear</button>}</div><p role="status" aria-live="polite" className="text-xs text-muted">{query.trim() && search !== query.trim() ? 'Searching…' : search ? `${pagination(data ?? null)?.total ?? records.length} matching ${title.toLowerCase()}` : `Type to search ${title.toLowerCase()}`}</p></div>}
     <Notice error={error} success={success} />
     {error && <button className={`${secondary} justify-self-start`} onClick={() => setVersion(v => v + 1)}>Try again</button>}

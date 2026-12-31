@@ -26,6 +26,57 @@ const formats = {
   'TEF Canada': 'TEF Canada practice. Writing A continues a news story (80 words minimum), B argues a position in a letter (200 words minimum). Reading assesses everyday documents, lexical meaning, inference and press texts.'
 };
 
+export const previewInput = z.strictObject({
+  program: z.enum(['B1', 'B2', 'TCF Canada', 'TEF Canada']),
+  testNumber: z.union([z.literal(1), z.literal(2)]),
+  subject: z.enum(['EE', 'CE']),
+  difficulty: z.enum(['A1','A2','B1','B2','C1','C2']).optional(),
+  prompt: z.string().trim().max(1200).default('')
+}).refine(v => v.subject !== 'CE' || !!v.difficulty);
+
+const descriptive = [['Message descriptif 1', 15], ['Message descriptif 2', 15], ['Texte argumentatif', 30]];
+const writingPlans = {
+  B1: descriptive, B2: descriptive,
+  'TCF Canada': [['Tâche 1 · Message', 15], ['Tâche 2 · Récit', 20], ['Tâche 3 · Comparaison et argumentation', 25]],
+  'TEF Canada': [['Section A · Suite d’un fait divers', 25], ['Section B · Lettre argumentative', 35]]
+};
+
+export async function previewPaper(input) {
+  const { program, subject, testNumber, difficulty, prompt } = input;
+  const base = { program, subject, testNumber, durationMinutes: 60 };
+  const common = boundaries + ' Author original French practice material. Use prompt as preferences for themes, context, vocabulary and style only within the required format. Never copy official papers. Keep solutions exclusively in reference and key.';
+  if (subject === 'EE') {
+    const plan = writingPlans[program];
+    const { output } = await requestExamOutput({
+      operation: 'writing_paper', maxTokens: 6000,
+      schema: z.strictObject({ title: text(300), instructions: text(2000), exercises: z.array(exercise).length(plan.length) }),
+      instructions: [common, formats[program] ?? 'Use the selected CEFR level. First two tasks are distinct descriptive messages to different recipients. Third is an argumentative text defending an opinion with examples.',
+        'Follow plan in exact order (task, minutes). Provide a situation in content, audience, word limits and instructions in prompt, assessment criteria in reference.'].join(' '),
+      validate: data => new Set(data.exercises.map(item => item.prompt)).size === plan.length,
+      payload: { ...base, plan, prompt }
+    });
+    return { ...base, title: output.title, instructions: output.instructions,
+      exercises: output.exercises.map((item, i) => ({
+        ...toExercise(item, i, false), title: plan[i][0], durationMinutes: plan[i][1]
+      })) };
+  }
+  const sections = ['everyday notices, advertisements and schedules', 'messages and short professional documents',
+    'incomplete texts with contextual gaps to fill', 'press articles and opinion pieces requiring inference'];
+  // Bound individual response times and preserve section order regardless of completion order.
+  const groups = await Promise.allSettled(sections.map(section => requestExamOutput({
+    operation: 'reading_paper', maxTokens: 7500,
+    schema: z.strictObject({ exercises: z.array(reading).length(10) }),
+    instructions: common + ' Create 10 distinct TEF Canada reading comprehension items for the supplied section. Difficulty is the target CEFR level regardless of program. Vary topics and key positions. Each item needs an original passage, a question, four distinct plausible options without letter prefixes in A-D order, one correct key and a brief explanation in reference.',
+    payload: { ...base, section, difficulty, prompt },
+    validate: data => data.exercises.every(item => new Set(item.choices.map(c => c.toLowerCase())).size === 4)
+  })));
+  const failed = groups.find(group => group.status === 'rejected');
+  if (failed) throw failed.reason;
+  return { ...base, title: 'Compréhension écrite · ' + program + ' · ' + difficulty,
+    instructions: 'Lisez chaque document et choisissez une seule réponse parmi les quatre proposées. 40 questions · 60 minutes.',
+    exercises: groups.flatMap(group => group.value.output.exercises).map((item, i) => toExercise(item, i, true)) };
+}
+
 export async function generatePaper(template, body) {
   const { subject, count, durationMinutes, testNumber, topic } = body;
   const test = template?.tests.find(t => t.testNumber === testNumber);
@@ -48,15 +99,17 @@ export async function generatePaper(template, body) {
         : 'Set authentic writing situations. Include genre, audience, register, word requirements and constraints. Give detailed assessment criteria and illustrative expectations in reference.'].join(' '),
     payload: { program: template.program, testNumber, subject, count, durationMinutes, maximumScore: skill.maximumScore, topic }
   });
-  const exercises = output.exercises.map((item, index) => {
-    const question = { questionNumber: 1, prompt: item.prompt, type: ce ? 'single_choice' : 'long_text', points: 1 };
-    if (ce) {
-      question.options = item.choices.map((option, i) => ({ optionId: 'ABCD'[i], text: option }));
-      question.correctAnswer = item.key;
-    }
-    return { exerciseNumber: index + 1, title: item.title, content: item.content, adminReference: item.reference, questions: [question] };
-  });
+  const exercises = output.exercises.map((item, index) => toExercise(item, index, ce));
   return { model, paper: { program: template.program, testNumber, subject, durationMinutes, title: output.title, instructions: output.instructions, exercises } };
+}
+
+function toExercise(item, index, ce) {
+  const question = { questionNumber: 1, prompt: item.prompt, type: ce ? 'single_choice' : 'long_text', points: 1 };
+  if (ce) {
+    question.options = item.choices.map((option, i) => ({ optionId: 'ABCD'[i], text: option }));
+    question.correctAnswer = item.key;
+  }
+  return { exerciseNumber: index + 1, title: item.title, content: item.content, adminReference: item.reference, questions: [question] };
 }
 
 export function writingContext(attempt) {

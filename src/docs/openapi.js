@@ -1,5 +1,6 @@
 const operations = [
   ['get','/admin/exam-assistance/usage','Exams','Monthly exam assistance usage and budget',true,false,'admin'],
+  ['post','/admin/exam-assistance/preview','Exams','Preview an editable EE or CE paper',true,true,'admin'],
   ['post','/admin/exam-assistance/papers','Exams','Create an EE or CE draft from an active template',true,true,'admin'],
   ['post','/admin/exam-attempts/{attemptId}/writing-review','Exams','Suggest EE feedback and mark without grading',true,true,'admin'],
   ['post','/auth/login','Authentication','Sign in with email and password',false,true],
@@ -83,6 +84,7 @@ const operations = [
 
 const response = description => ({ description, content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiEnvelope' } } } });
 const requestSchemas = {
+  '/admin/exam-assistance/preview': 'PaperPreview',
   '/admin/exam-assistance/papers': 'GeneratePracticePaper',
   '/admin/exam-attempts/{attemptId}/writing-review': 'WritingReview',
   '/auth/login': 'LoginRequest', '/auth/change-password': 'ChangePasswordRequest', '/auth/forgot-password': 'ForgotPasswordRequest', '/auth/reset-password': 'ResetPasswordRequest',
@@ -167,6 +169,10 @@ export const openapi = {
     ScheduleExamRequest: { type: 'object', required: ['timezone', 'accessOpensAt', 'accessClosesAt', 'totalDurationMinutes'], properties: { timezone: { type: 'string' }, accessOpensAt: { type: 'string', format: 'date-time' }, accessClosesAt: { type: 'string', format: 'date-time' }, totalDurationMinutes: { type: 'integer', minimum: 1, description: 'Includes configured breaks and must cover all subject durations.' }, breakMinutes: { type: 'integer', minimum: 0 } } },
     EnterExamRequest: { type: 'object', required: ['code'], properties: { code: { type: 'string', minLength: 16 } } },
     SaveAnswerRequest: { type: 'object', required: ['subjectCode', 'questionId', 'response'], properties: { subjectCode: { enum: ['GRAMMAIRE', 'EE', 'EO', 'CE', 'CO'] }, questionId: { type: 'string' }, response: {} } },
+    PaperPreview: { type: 'object', additionalProperties: false, required: ['program','subject','testNumber'], properties: {
+      program: { enum: ['B1','B2','TCF Canada','TEF Canada'] }, subject: { enum: ['EE','CE'] }, testNumber: { enum: [1,2] },
+      difficulty: { enum: ['A1','A2','B1','B2','C1','C2'], description: 'Required for CE' }, prompt: { type: 'string', maxLength: 1200 }
+    } },
     GeneratePracticePaper: { type: 'object', additionalProperties: false, required: ['template', 'testNumber', 'subject', 'count', 'durationMinutes'], properties: {
       template: { $ref: '#/components/schemas/ObjectId' }, testNumber: { type: 'integer', enum: [1, 2] }, subject: { enum: ['EE', 'CE'] },
       count: { type: 'integer', minimum: 1, maximum: 40, description: 'At most 6 for EE' }, durationMinutes: { type: 'integer', minimum: 1, maximum: 1440 }, topic: { type: 'string', maxLength: 600 }

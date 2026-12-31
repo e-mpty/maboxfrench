@@ -155,6 +155,27 @@ it.runIf(process.env.TEST_MONGO_URI)('runs the SDK with mock transport through d
     expect(fake).toHaveBeenCalledTimes(6);
     expect(await QuestionPaper.countDocuments()).toBe(3);
     expect((await ExamUsage.findOne()).calls).toBe(6);
+    const preview = '/admin/exam-assistance/preview';
+    const body = { program: 'B1', testNumber: 1, subject: 'CE', difficulty: 'C1', prompt: 'Transports' };
+    await request(app).post(preview).set('role', 'student').send(body).expect(403);
+    await request(app).post(preview).send({ ...body, program: 'A2' }).expect(422);
+    await request(app).post(preview).send({ ...body, difficulty: undefined }).expect(422);
+    await request(app).post(preview).send(body).expect(429);
+    vi.stubEnv('GEMINI_MONTHLY_REQUESTS', '30');
+    for (const program of ['B1','B2','TCF Canada','TEF Canada']) {
+      const minutes = program === 'TEF Canada' ? [25,35] : program === 'TCF Canada' ? [15,20,25] : [15,15,30];
+      reply({ ...output, exercises: minutes.map((_, i) => ({ title: 'Message', content: 'Contexte', prompt: 'Sujet ' + i, reference: 'Critères' })) });
+      const writing = (await request(app).post(preview).send({ program, subject: 'EE', testNumber: 2 }).expect(200)).body.data;
+      expect(writing.exercises.map(e => e.durationMinutes)).toEqual(minutes);
+      expect(writing.durationMinutes).toBe(60);
+      for (let i = 0; i < 4; i++) reply({ exercises: Array.from({ length: 10 }, () => output.exercises[0]) });
+      const reading = (await request(app).post(preview).send({ ...body, program }).expect(200)).body.data;
+      expect(reading.exercises).toHaveLength(40);
+      expect(reading.exercises[39]).toMatchObject({ exerciseNumber: 40, questions: [{ correctAnswer: 'A' }] });
+      expect(reading.title).toContain('C1');
+    }
+    expect(await QuestionPaper.countDocuments()).toBe(3);
+    fake.mockClear();
     vi.stubEnv('GEMINI_API_KEY', '');
     await request(app).post(route).send(input).expect(503);
     const manual = await request(app).post('/question-papers').send({
@@ -165,7 +186,7 @@ it.runIf(process.env.TEST_MONGO_URI)('runs the SDK with mock transport through d
       testNumber: 1, subjects: [{ code: 'EE', status: 'submitted', gradingType: 'manual' }] });
     await request(app).post('/admin/exam-attempts/' + manualAttempt.id + '/grade').send({ subject: 'EE', score: 17 }).expect(200);
     expect((await ExamAttempt.findById(manualAttempt.id)).subjects[0].score).toBe(17);
-    expect(fake).toHaveBeenCalledTimes(6);
+    expect(fake).not.toHaveBeenCalled();
   } finally {
     if (mongoose.connection.name === dbName) await mongoose.connection.dropDatabase();
     await mongoose.disconnect();

@@ -1,3 +1,4 @@
+import { PaperGenerator } from './ExamAssistance'
 ﻿import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../api'
 import { DateTimePicker } from '../DateTimePicker'
@@ -383,6 +384,8 @@ function serializeStructured(kind: string, value: unknown): unknown {
 export function Editor({ action, path, item, close, done }: { action: Action; path: string; item?: Item; close: () => void; done: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const creatingPaper = action === createActions.papers
+  const [generating, setGenerating] = useState(false)
   const hasRoleField = action.inputs?.some(param => param.name === 'role') ?? false
   const hasAudioResources = action.inputs?.some(param => param.kind === 'audio-resources') ?? false
   const [createdRecord, setCreatedRecord] = useState<Item | null>(null)
@@ -392,6 +395,7 @@ export function Editor({ action, path, item, close, done }: { action: Action; pa
   const [pickerValues, setPickerValues] = useState<Record<string, string>>(() => Object.fromEntries((action.inputs ?? []).filter(param => ['date', 'datetime-local'].includes(param.kind ?? '')).map(param => [param.name, textOf(item?.[param.name])])) )
   const [formContext, setFormContext] = useState<Record<string, string>>(() => ({
     role: textOf(item?.role) || 'student',
+    subject: textOf(item?.subject),
     currentLevel: textOf(item?.currentLevel),
     program: textOf(item?.program) || action.inputs?.find(param => param.name === 'program')?.options?.[0] || '',
     testNumber: textOf(item?.testNumber),
@@ -485,6 +489,7 @@ export function Editor({ action, path, item, close, done }: { action: Action; pa
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (generating) return
     setBusy(true)
     setError('')
     try {
@@ -551,17 +556,36 @@ export function Editor({ action, path, item, close, done }: { action: Action; pa
       : action.confirm ? 'Confirm' : 'Save'
   return <form onSubmit={submit} className="content-arrive my-3 grid min-w-0 gap-3 border border-highlight bg-canvas p-3 sm:p-4">
     <h3 className="text-lg">{action.label}</h3>{action.confirm && <p className="text-muted">Confirm this change to the record.</p>}
+    <fieldset disabled={generating} className="contents">
     {action.inputs?.map(({ name, label, kind, options, optional, maxLength }, index) => {
       if (hasRoleField && formContext.role !== 'student' && ['currentLevel', 'currentBatch'].includes(name)) return null
       if (kind === 'pricing-services') return <PricingServices key={name} item={item} />
+      if (creatingPaper && ['title','instructions','durationMinutes'].includes(name)) {
+        const props = { name, className: field, required: !optional, value: formContext[name] ?? '',
+          onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+            const value = event.target.value
+            setFormContext(current => ({ ...current, [name]: value }))
+          } }
+        return <div key={name} className="grid gap-3">
+          {name === 'title' && !createdRecord && ['B1','B2','TCF Canada','TEF Canada'].includes(formContext.program) && ['CE','EE'].includes(formContext.subject) &&
+            <PaperGenerator key={formContext.program + formContext.subject} program={formContext.program} subject={formContext.subject}
+              pending={setGenerating} replace={recordsOf(structured.exercises).length > 0}
+              apply={paper => {
+                setFormContext(current => ({ ...current, title: paper.title, instructions: paper.instructions, durationMinutes: String(paper.durationMinutes) }))
+                setStructured(current => ({ ...current, exercises: paper.exercises }))
+              }} />}
+          <Label title={human(name)}>{kind === 'textarea' ? <textarea {...props} rows={3} /> : <input {...props} type={kind} />}</Label>
+        </div>
+      }
       const value = item?.[name]
       if (kind === 'date' || kind === 'datetime-local') return <div key={name} className="grid gap-1.5"><Label title={label ?? human(name)}><DateTimePicker name={name} value={pickerValues[name] ?? textOf(value)} onChange={next => setPickerValues(current => ({ ...current, [name]: next }))} includeTime={kind === 'datetime-local'} required={!optional} /></Label></div>
       const dateValue = typeof value === 'string' && kind === 'date' ? value.slice(0, 10) : undefined
       const initial = dateValue ?? (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean' ? String(value) : '')
       const fieldKind = kind ?? ''
       const referenceKind = isReferenceKind(fieldKind) ? fieldKind : undefined
-      return <div key={name} className="grid gap-1.5">{label && structuredKinds.has(fieldKind) ? <span className="text-sm">{label}</span> : null}{structuredKinds.has(fieldKind) ? <StructuredField kind={fieldKind} value={structured[name]} onChange={next => setStructured(current => ({ ...current, [name]: next }))} criteria={fieldKind === 'paper-list' || fieldKind === 'student-list' ? referenceCriteria(name, fieldKind === 'paper-list' ? 'paper-reference' : 'student-reference') : undefined} /> : referenceKind ? <ReferenceSelect kind={referenceKind} name={name} label={label ?? human(name)} optional={optional} initial={initial} autoFocus={index === 0} criteria={referenceCriteria(name, referenceKind)} /> : <Label title={label ?? human(name)}>{options ? <select autoFocus={index === 0} name={name} className={field} defaultValue={options.includes(initial) ? initial : optional ? '' : options[0]} required={!optional} onChange={event => { if (['role', 'currentLevel', 'program'].includes(name)) setFormContext(current => ({ ...current, [name]: event.target.value })) }}>{optional && <option value="">No selection</option>}{options.map(option => <option key={option} value={option}>{option}</option>)}</select> : kind === 'textarea' ? <textarea autoFocus={index === 0} name={name} className={field} defaultValue={initial} required={!optional} maxLength={maxLength} rows={3} /> : <input autoFocus={index === 0} name={name} type={kind || 'text'} step={['amount', 'score', 'price'].includes(name) ? 'any' : undefined} className={field} defaultValue={kind === 'file' || kind === 'password' ? undefined : initial} minLength={kind === 'password' ? 12 : undefined} required={!optional} onChange={event => { if (name === 'testNumber') setFormContext(current => ({ ...current, testNumber: event.target.value })) }} />}</Label>}</div>
+      return <div key={name} className="grid gap-1.5">{label && structuredKinds.has(fieldKind) ? <span className="text-sm">{label}</span> : null}{structuredKinds.has(fieldKind) ? <StructuredField kind={fieldKind} value={structured[name]} onChange={next => setStructured(current => ({ ...current, [name]: next }))} criteria={fieldKind === 'paper-list' || fieldKind === 'student-list' ? referenceCriteria(name, fieldKind === 'paper-list' ? 'paper-reference' : 'student-reference') : undefined} /> : referenceKind ? <ReferenceSelect kind={referenceKind} name={name} label={label ?? human(name)} optional={optional} initial={initial} autoFocus={index === 0} criteria={referenceCriteria(name, referenceKind)} /> : <Label title={label ?? human(name)}>{options ? <select autoFocus={index === 0} name={name} className={field} defaultValue={options.includes(initial) ? initial : optional ? '' : options[0]} required={!optional} onChange={event => { if (['role', 'currentLevel', 'program', 'subject'].includes(name)) setFormContext(current => ({ ...current, [name]: event.target.value })) }}>{optional && <option value="">No selection</option>}{options.map(option => <option key={option} value={option}>{option}</option>)}</select> : kind === 'textarea' ? <textarea autoFocus={index === 0} name={name} className={field} defaultValue={initial} required={!optional} maxLength={maxLength} rows={3} /> : <input autoFocus={index === 0} name={name} type={kind || 'text'} step={['amount', 'score', 'price'].includes(name) ? 'any' : undefined} className={field} defaultValue={kind === 'file' || kind === 'password' ? undefined : initial} minLength={kind === 'password' ? 12 : undefined} required={!optional} onChange={event => { if (name === 'testNumber') setFormContext(current => ({ ...current, testNumber: event.target.value })) }} />}</Label>}</div>
     })}
+    </fieldset>
     {generatedCodes && <section className="grid gap-3 border border-line p-3" aria-label="Generated student access codes">
       <p className="font-bold">Codes for {generatedCodes.length} students · {newCodesCount} newly generated</p>
       <p className="text-sm text-muted">Share each code only with the matching student.</p>
@@ -575,7 +599,7 @@ export function Editor({ action, path, item, close, done }: { action: Action; pa
         </article>
       }) : <p className="text-sm text-muted">No assigned students have access codes.</p>}
     </section>}
-    <Notice error={error} /><div className="flex flex-wrap gap-2"><button className={primary} disabled={busy}>{submitLabel}</button><button type="button" className={secondary} disabled={busy} onClick={close}>{action.accessCodes ? 'Close' : 'Cancel'}</button></div>
+    <Notice error={error} /><div className="flex flex-wrap gap-2"><button className={primary} disabled={busy || generating}>{submitLabel}</button><button type="button" className={secondary} disabled={busy} onClick={close}>{action.accessCodes ? 'Close' : 'Cancel'}</button></div>
   </form>
 }
 

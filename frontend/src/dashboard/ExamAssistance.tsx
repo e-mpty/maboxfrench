@@ -5,8 +5,6 @@ import { Icon, Label, Loading, Notice, field, primary, secondary } from '../ui'
 import { useData } from './shared'
 
 type Usage = { enabled: boolean; period: string; requests: number; limit: number; estimatedUsd: number; budget: number; failures: number }
-type Skill = { code: string; maximumScore: number; durationMinutes?: number }
-type Template = { _id: string; program: string; status: string; version: number; tests: { testNumber: number; subjects: Skill[] }[] }
 type Proposal = { score: number; maximumScore: number; feedback: string; reviewVersion: number }
 const root = '/admin/exam-assistance'
 const formStyle = 'content-arrive grid min-w-0 gap-3 border border-highlight bg-panel p-4'
@@ -21,71 +19,61 @@ function useBudget() {
   return { info, enabled: !!data?.enabled && data.requests < data.limit && data.estimatedUsd < data.budget, refresh: () => refresh(n => n + 1) }
 }
 
-export function PaperGenerator({ created }: { created: (title: string) => void }) {
-  const fr = useLanguage() === 'fr'
-  const [open, setOpen] = useState(false)
-  return <div>
-    <button type="button" className={secondary} aria-expanded={open} onClick={() => setOpen(!open)}>
-      <Icon name="sparkling-line" />{fr ? 'Générer avec l’IA' : 'Generate with AI'}
-    </button>
-    {open && <GenerationForm created={title => { setOpen(false); created(title) }} />}
-  </div>
-}
+type Preview = { title: string; instructions: string; durationMinutes: number; exercises: unknown[] }
 
-function GenerationForm({ created }: { created: (title: string) => void }) {
+export function PaperGenerator({ program, subject, replace, apply, pending }: {
+  program: string; subject: string; replace: boolean
+  apply: (paper: Preview) => void; pending: (value: boolean) => void
+}) {
   const fr = useLanguage() === 'fr'
   const budget = useBudget()
-  const { data, error, loading } = useData<Template[]>('/test-templates')
-  const [choice, setChoice] = useState('')
   const [busy, setBusy] = useState(false)
   const [issue, setIssue] = useState('')
-  const options = (data ?? []).filter(t => t.status === 'active' && ['B1', 'B2', 'TCF Canada', 'TEF Canada'].includes(t.program))
-    .flatMap(t => t.tests.flatMap(test => test.subjects.filter(s => ['EE', 'CE'].includes(s.code)).map(skill => ({
-      id: [t._id, test.testNumber, skill.code].join('-'), template: t, testNumber: test.testNumber, skill,
-    }))))
-  const selected = options.find(o => o.id === choice)
-  const reading = selected?.skill.code === 'CE'
-  async function generate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!selected || busy || !budget.enabled) return
-    const form = new FormData(event.currentTarget)
-    setBusy(true); setIssue('')
+  const [success, setSuccess] = useState('')
+  const [prompt, setPrompt] = useState('')
+  const [difficulty, setDifficulty] = useState(program === 'B1' ? 'B1' : 'B2')
+  const reading = subject === 'CE'
+  const format = reading ? 'TEF CE · 40 QCM · 60 min · ' + (fr ? '4 requêtes' : '4 requests')
+    : program === 'TEF Canada' ? 'TEF · A (25 min) + B (35 min)'
+    : program === 'TCF Canada' ? 'TCF · ' + (fr ? '3 tâches' : '3 tasks') + ' · 60 min'
+    : fr ? '2 messages descriptifs (15 min chacun) + texte argumentatif (30 min)'
+    : '2 descriptive messages (15 min each) + argumentative text (30 min)'
+  async function generate(form: HTMLFormElement) {
+    setIssue(''); setSuccess('')
+    const fields = new FormData(form)
+    const testNumber = Number(fields.get('testNumber'))
+    if (![1, 2].includes(testNumber)) return setIssue(fr ? 'Choisissez le test 1 ou 2.' : 'Enter test number 1 or 2.')
+    if ((replace || fields.get('title') || fields.get('instructions') || fields.get('durationMinutes')) &&
+      !window.confirm(fr ? 'Remplacer le titre, les consignes, la durée et les exercices ?' : 'Replace the title, instructions, duration and exercises?')) return
+    setBusy(true); pending(true)
     try {
-      const paper = await api<{ title: string }>(root + '/papers', 'POST', {
-        template: selected.template._id, testNumber: selected.testNumber, subject: selected.skill.code,
-        durationMinutes: Number(form.get('duration')), count: Number(form.get('count')), topic: form.get('topic'),
+      const paper = await api<Preview>(root + '/preview', 'POST', {
+        program, subject, testNumber, prompt, ...(reading ? { difficulty } : {}),
       })
-      created(paper.title)
-    } catch (e) { setIssue((e as Error).message); budget.refresh() }
-    finally { setBusy(false) }
+      apply(paper)
+      setSuccess(fr ? 'Sujet généré. Vérifiez les exercices ci-dessous puis enregistrez.' : 'Paper generated. Review the exercises below, then save.')
+    } catch (e) { setIssue((e as Error).message) }
+    finally { setBusy(false); pending(false); budget.refresh() }
   }
-  return <form className={formStyle + ' mt-3'} onSubmit={generate}>
-    {budget.info}
-    <Notice error={issue || error} />
-    {loading ? <Loading /> : !options.length && !error ? <p>{fr ? 'Activez un modèle avec EE ou CE.' : 'Activate a template with EE or CE first.'}</p> :
-      <fieldset disabled={busy} className="grid min-w-0 gap-3">
-        <Label title={fr ? 'Modèle actif, test et compétence' : 'Active template, test and skill'}>
-          <select required className={field} value={choice} onChange={e => setChoice(e.target.value)}>
-            <option value="">{fr ? 'Choisir un modèle' : 'Select a template'}</option>
-            {options.map(o => <option key={o.id} value={o.id}>{o.template.program} v{o.template.version} · Test {o.testNumber} · {o.skill.code} · {o.skill.maximumScore} pts</option>)}
-          </select>
-        </Label>
-        {selected && <div key={choice} className="grid gap-3 sm:grid-cols-2">
-          <Label title={reading ? (fr ? 'Questions de lecture' : 'Reading questions') : (fr ? 'Tâches écrites' : 'Writing tasks')}>
-            <input className={field} name="count" required type="number" min={1} max={reading ? 40 : 6} defaultValue={reading ? 5 : selected.template.program === 'TEF Canada' ? 2 : 3} />
-          </Label>
-          <Label title={fr ? 'Durée (minutes)' : 'Duration (minutes)'}>
-            <input className={field} name="duration" required type="number" min={1} max={1440} defaultValue={selected.skill.durationMinutes} readOnly={!!selected.skill.durationMinutes} />
-          </Label>
-        </div>}
-        <Label title={fr ? 'Thème facultatif, sans données personnelles' : 'Optional topic, without personal information'}>
-          <input className={field} name="topic" maxLength={600} />
-        </Label>
-        <p className="text-sm text-muted">{fr ? 'Vérifiez les consignes, le barème et les réponses avant publication.' : 'Check the instructions, marking notes and answers before publishing.'}</p>
-        <button className={primary + ' justify-self-start'} disabled={!selected || !budget.enabled || busy}>{fr ? 'Créer un brouillon' : 'Generate draft'}</button>
-      </fieldset>}
+  return <section className={formStyle}>
+    <strong>{format}</strong>
+    {reading && <Label title={fr ? 'Difficulté' : 'Difficulty'}>
+      <select className={field} value={difficulty} onChange={e => setDifficulty(e.target.value)}>
+        {['A1','A2','B1','B2','C1','C2'].map(level => <option key={level}>{level}</option>)}
+      </select>
+    </Label>}
+    <Label title={fr ? 'Consignes supplémentaires (facultatif)' : 'Additional prompt (optional)'}>
+      <textarea className={field} rows={3} maxLength={1200} value={prompt} onChange={e => setPrompt(e.target.value)}
+        placeholder={fr ? 'Thème, contexte, vocabulaire… Sans données personnelles.' : 'Topic, setting, vocabulary… Leave out personal information.'} />
+    </Label>
+    <button type="button" className={secondary + ' justify-self-start'} disabled={!budget.enabled || busy}
+      onClick={e => generate(e.currentTarget.form!)}>
+      <Icon name="sparkling-line" />{busy ? (fr ? 'Génération…' : 'Generating…') : (fr ? 'Générer avec l’IA' : 'Generate with AI')}
+    </button>
     {busy && <Loading />}
-  </form>
+    <Notice error={issue} success={success} />
+    {budget.info}
+  </section>
 }
 
 export function WritingReview({ attemptId, approved }: { attemptId: string; approved: () => void }) {
