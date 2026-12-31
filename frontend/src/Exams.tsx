@@ -380,9 +380,12 @@ function ExerciseIntro({ code, exercise }: { code: string; exercise: Paper['exer
   const title = exercise.title?.trim() || exercise.name?.trim()
   const heading = exercise.contentHeading?.trim()
   // Earlier generated writing tasks stored both labels in a single title.
-  const combined = useTitles && !heading && title?.match(/^(Tâche \d+|Section [AB]) · (.+)$/i)
-  const primaryLabel = useTitles ? (combined ? combined[1] : title || number) : code
-  const secondaryLabel = useTitles ? (combined ? combined[2] : heading) : number
+  const combined = title?.match(/^(T[âa]che \d+|Section [AB])\s*·\s*(.+)$/i)
+  const titleOnly = heading && title?.endsWith(' · ' + heading)
+    ? title.slice(0, -(heading.length + 3)).trim()
+    : title
+  const primaryLabel = useTitles ? (combined?.[1] || titleOnly || number) : code
+  const secondaryLabel = useTitles ? (heading || combined?.[2]) : number
   return <>
     <header className="flex flex-wrap items-center gap-3">
       <span className="min-w-[110px] max-w-full wrap-anywhere bg-accent px-3 py-2 text-center text-sm text-[#171717] sm:min-w-40">{primaryLabel}</span>
