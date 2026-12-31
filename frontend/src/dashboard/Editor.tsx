@@ -1,3 +1,4 @@
+import { SessionResourceList } from './SessionResourceList'
 import { useLanguage } from '../localization'
 import { PaperGenerator } from './ExamAssistance'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -153,7 +154,7 @@ function ReferenceSelect({ kind, name, label, optional, initial, autoFocus, crit
   }, [error, hasCriteria, loading, value, valueAvailable])
   if (kind === 'template-reference') return <>
     <input type="hidden" name={name} value={valueAvailable ? value : ''} />
-    <SessionPicker template {...{ records, options, loading, error, criteria }} selected={valueAvailable ? [value] : []} choose={setValue} />
+    <SessionResourceList template {...{ records, options, loading, error, criteria }} selected={valueAvailable ? [value] : []} choose={setValue} />
   </>
   return <div className="grid gap-1.5">
     <Label title={label}><select autoFocus={autoFocus} name={name} className={field} value={value} onChange={event => setValue(event.target.value)} required={!optional} disabled={loading || !!error}>
@@ -166,59 +167,6 @@ function ReferenceSelect({ kind, name, label, optional, initial, autoFocus, crit
   </div>
 }
 
-function SessionPicker({ template = false, records, options, loading, error, criteria, selected, choose }: {
-  template?: boolean; records: Item[]; options: { value: string }[]; loading: boolean; error?: string
-  criteria?: ReferenceCriteria; selected: string[]; choose: (id: string) => void
-}) {
-  const fr = useLanguage() === 'fr'
-  const [query, search] = useState('')
-  const title = template ? (fr ? 'Modèles actifs' : 'Active templates') : (fr ? 'Sujets publiés' : 'Published question papers')
-  const placeholder = template ? (fr ? 'Rechercher un modèle' : 'Search templates') : (fr ? 'Rechercher un sujet' : 'Search papers')
-  const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-  const available = new Set(options.map(o => o.value))
-  const rows = records.filter(r => r.status === (template ? 'active' : 'published')).map(r => {
-    const id = idOf(r)
-    const tests = recordsOf(r.tests)
-    const skills = [...new Set(tests.flatMap(t => recordsOf(t.subjects).map(s => textOf(s.code))))]
-    const heading = template ? textOf(r.program) + ' · v' + textOf(r.version) : textOf(r.title)
-    const detail = template ? [...tests.map(t => 'Test ' + textOf(t.testNumber)), ...skills].join(' · ')
-      : [r.program, 'Test ' + textOf(r.testNumber), r.subject, textOf(r.durationMinutes) + ' min'].join(' · ')
-    return { id, heading, detail, compatible: available.has(id), checked: selected.includes(id) }
-  }).filter(r => normalize(r.heading + ' ' + r.detail).includes(normalize(query.trim())))
-    .sort((a,b) => Number(b.compatible) - Number(a.compatible))
-  const scope = [criteria?.program, criteria?.testNumber && 'Test ' + criteria.testNumber].filter(Boolean).join(' · ')
-  return <section className="grid min-w-0 gap-3 border border-line bg-panel p-3" aria-label={title}>
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <h4 className="flex items-center gap-2 font-bold"><Icon name={template ? 'layout-grid-line' : 'file-list-3-line'} />{title}</h4>
-      <span className="text-sm text-muted" aria-live="polite">{selected.length} {fr ? 'sélectionné(s)' : 'selected'} · {available.size} {fr ? 'disponible(s)' : 'available'}</span>
-    </div>
-    <div className="relative">
-      <span className="absolute inset-y-0 left-3 flex items-center text-muted"><Icon name="search-line" /></span>
-      <input type="search" className={field + ' pl-10!'} aria-label={placeholder} placeholder={placeholder} value={query}
-        onChange={e => search(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }} />
-    </div>
-    {loading ? <Loading /> : error ? <Notice error={error} /> : <>
-      {!available.size && <div className="flex items-start gap-2 border-l-2 border-highlight bg-raised p-3 text-sm">
-        <Icon name="information-line" /><div><strong>{scope}</strong><p>{template
-          ? (fr ? 'Activez un modèle pour ce programme et ce test ou changez de sélection.' : 'Activate a template for this program and test, or change your selection.')
-          : (fr ? 'Publiez les sujets correspondants ou ajoutez-les plus tard.' : 'Publish matching papers or add them to this session later.')}</p></div>
-      </div>}
-      {query.trim() && !rows.length && <button type="button" className={secondary} onClick={() => search('')}>
-        <Icon name="close-line" />{fr ? 'Aucun résultat · Effacer la recherche' : 'No results · Clear search'}
-      </button>}
-      {!!rows.length && <div className="grid max-h-64 gap-2 overflow-y-auto">
-        {rows.map(row => <label key={row.id} className={'flex min-w-0 items-center gap-3 border p-3 text-sm ' +
-          (!row.compatible ? 'border-line text-muted' : row.checked ? 'cursor-pointer border-highlight bg-highlight/10' : 'cursor-pointer border-control-line bg-raised hover:border-highlight')}>
-          <input type={template ? 'radio' : 'checkbox'} name={template ? '_templateChoice' : undefined}
-            className="size-4 shrink-0 accent-[var(--color-highlight)]" disabled={!row.compatible} checked={row.checked} onChange={() => choose(row.id)} />
-          <span className="grid min-w-0 gap-1 break-words"><strong>{row.heading}</strong><span className="text-muted">{row.detail}</span></span>
-          {!row.compatible && <span className="ml-auto text-xs">{fr ? 'Autre programme ou test' : 'Different program or test'}</span>}
-        </label>)}
-      </div>}
-    </>}
-  </section>
-}
-
 function ReferenceListField({ kind, value, onChange, criteria }: { kind: 'paper-list' | 'student-list'; value: unknown; onChange: (value: unknown) => void; criteria?: ReferenceCriteria }) {
   const referenceKind = kind === 'paper-list' ? 'paper-reference' : 'student-reference'
   const { options, records, error, loading } = useReferenceOptions(referenceKind, criteria)
@@ -229,7 +177,7 @@ function ReferenceListField({ kind, value, onChange, criteria }: { kind: 'paper-
     const filtered = selected.filter(id => available.has(id))
     if (filtered.length !== selected.length) onChange(filtered)
   }, [error, loading, options, selected, onChange])
-  if (kind === 'paper-list') return <SessionPicker {...{ records, options, loading, error, criteria, selected }}
+  if (kind === 'paper-list') return <SessionResourceList {...{ records, options, loading, error, criteria, selected }}
     choose={id => onChange(selected.includes(id) ? selected.filter(key => key !== id) : [...selected, id])} />
   const label = 'Active students'
   return <fieldset className="grid gap-2">
@@ -654,7 +602,7 @@ export function Editor({ action, path, item, close, done }: { action: Action; pa
       const initial = dateValue ?? (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean' ? String(value) : '')
       const fieldKind = kind ?? ''
       const referenceKind = isReferenceKind(fieldKind) ? fieldKind : undefined
-      return <div key={name} className="grid gap-1.5">{label && structuredKinds.has(fieldKind) ? <span className="text-sm">{label}</span> : null}{structuredKinds.has(fieldKind) ? <StructuredField kind={fieldKind} value={structured[name]} onChange={next => setStructured(current => ({ ...current, [name]: next }))} criteria={fieldKind === 'oral-exam' ? { program: formContext.program } : fieldKind === 'paper-list' || fieldKind === 'student-list' ? referenceCriteria(name, fieldKind === 'paper-list' ? 'paper-reference' : 'student-reference') : undefined} /> : referenceKind ? <ReferenceSelect kind={referenceKind} name={name} label={label ?? human(name)} optional={optional} initial={initial} autoFocus={index === 0} criteria={referenceCriteria(name, referenceKind)} /> : <Label title={label ?? human(name)}>{options ? <select autoFocus={index === 0} name={name} className={field} defaultValue={options.includes(initial) ? initial : optional ? '' : options[0]} required={!optional} onChange={event => { if (['role', 'currentLevel', 'program', 'subject'].includes(name)) setFormContext(current => ({ ...current, [name]: event.target.value })) }}>{optional && <option value="">No selection</option>}{options.map(option => <option key={option} value={option}>{option}</option>)}</select> : kind === 'textarea' ? <textarea autoFocus={index === 0} name={name} className={field} defaultValue={initial} required={!optional} maxLength={maxLength} rows={3} /> : <input autoFocus={index === 0} name={name} type={kind || 'text'} step={['amount', 'score', 'price'].includes(name) ? 'any' : undefined} className={field} defaultValue={kind === 'file' || kind === 'password' ? undefined : initial} minLength={kind === 'password' ? 12 : undefined} required={!optional} onChange={event => { if (name === 'testNumber') setFormContext(current => ({ ...current, testNumber: event.target.value })) }} />}</Label>}</div>
+      return <div key={name} className="grid gap-1.5">{label && fieldKind !== 'paper-list' && structuredKinds.has(fieldKind) ? <span className="text-sm">{label}</span> : null}{structuredKinds.has(fieldKind) ? <StructuredField kind={fieldKind} value={structured[name]} onChange={next => setStructured(current => ({ ...current, [name]: next }))} criteria={fieldKind === 'oral-exam' ? { program: formContext.program } : fieldKind === 'paper-list' || fieldKind === 'student-list' ? referenceCriteria(name, fieldKind === 'paper-list' ? 'paper-reference' : 'student-reference') : undefined} /> : referenceKind ? <ReferenceSelect kind={referenceKind} name={name} label={label ?? human(name)} optional={optional} initial={initial} autoFocus={index === 0} criteria={referenceCriteria(name, referenceKind)} /> : <Label title={label ?? human(name)}>{options ? <select autoFocus={index === 0} name={name} className={field} defaultValue={options.includes(initial) ? initial : optional ? '' : options[0]} required={!optional} onChange={event => { if (['role', 'currentLevel', 'program', 'subject'].includes(name)) setFormContext(current => ({ ...current, [name]: event.target.value })) }}>{optional && <option value="">No selection</option>}{options.map(option => <option key={option} value={option}>{option}</option>)}</select> : kind === 'textarea' ? <textarea autoFocus={index === 0} name={name} className={field} defaultValue={initial} required={!optional} maxLength={maxLength} rows={3} /> : <input autoFocus={index === 0} name={name} type={kind || 'text'} step={['amount', 'score', 'price'].includes(name) ? 'any' : undefined} className={field} defaultValue={kind === 'file' || kind === 'password' ? undefined : initial} minLength={kind === 'password' ? 12 : undefined} required={!optional} onChange={event => { if (name === 'testNumber') setFormContext(current => ({ ...current, testNumber: event.target.value })) }} />}</Label>}</div>
     })}
     </fieldset>
     {generatedCodes && <section className="grid gap-3 border border-line p-3" aria-label="Generated student access codes">
