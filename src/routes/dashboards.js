@@ -46,7 +46,7 @@ dashboardsRouter.get('/student/dashboard', requireRoles('student'), async (req, 
     // Prefer a confirmed online window. A draft assignment does not grant exam access.
     if (!sessions.length) {
       const assigned = await ExamSession.findOne({ students: req.user.id, status: 'draft' })
-        .select('name program testNumber status').sort({ createdAt: 1 }).lean();
+        .select('name program testNumber status timezone oralExam.scheduledAt').sort({ createdAt: 1 }).lean();
       if (assigned) sessions.push(assigned);
     }
     const spending = Object.fromEntries(spendingTotals.map(row => [row._id, row.totalAmount]));

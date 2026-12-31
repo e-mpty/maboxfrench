@@ -31,10 +31,11 @@ it.runIf(process.env.TEST_MONGO_URI)('shows an assigned draft only until a confi
       { ...session, status: 'cancelled', accessClosesAt: new Date(now + 60000) }
     ]);
     expect(await exams()).toEqual([]);
-    await ExamSession.collection.insertOne({ ...session, status: 'draft', oralExam: { meetingLink: 'private' } });
+    await ExamSession.collection.insertOne({ ...session, status: 'draft', oralExam: { meetingLink: 'private', scheduledAt: new Date(now), tasks: [{ instructions: 'private' }] } });
     const [draft] = await exams();
     expect(draft).toMatchObject({ status: 'draft', testNumber: 1 });
-    expect(draft).not.toHaveProperty('oralExam');
+    expect(draft.oralExam).toEqual({ scheduledAt: new Date(now).toISOString() });
+    expect(draft.timezone).toBe('Asia/Kolkata');
     await ExamSession.collection.insertMany([2, 1].map(testNumber => ({
       ...session, testNumber, status: 'scheduled', accessOpensAt: new Date(now + testNumber * 60000),
       accessClosesAt: new Date(now + 3600000)

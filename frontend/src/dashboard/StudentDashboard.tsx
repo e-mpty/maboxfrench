@@ -164,17 +164,26 @@ function recordTime(item: Item) {
 
 function ExamStart({ exam }: { exam: Item }) {
   const fr = useLanguage() === 'fr'
-  const start = new Date(String(exam.accessOpensAt ?? ''))
-  if (exam.status === 'draft' || !Number.isFinite(start.getTime())) {
-    return <p className="text-sm text-muted">{fr ? 'Examen attribué · Date et heure à confirmer' : 'Assigned · Date and time pending'}</p>
-  }
+  const online = new Date(String(exam.accessOpensAt ?? ''))
+  const oral = new Date(String(isItem(exam.oralExam) ? exam.oralExam.scheduledAt ?? '' : ''))
   const locale = fr ? 'fr-FR' : 'en-GB'
   let timeZone = typeof exam.timezone === 'string' && exam.timezone.trim() || 'UTC'
   try { new Intl.DateTimeFormat(locale, { timeZone }) } catch { timeZone = 'UTC' }
-  return <time dateTime={start.toISOString()} className="grid gap-0.5 text-sm text-muted">
-    <span>{start.toLocaleDateString(locale, { timeZone, day: 'numeric', month: 'short', year: 'numeric' })}</span>
-    <span>{fr ? 'Début à' : 'Starts at'} {start.toLocaleTimeString(locale, { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} · {timeZone}</span>
-  </time>
+  const hasOnline = Number.isFinite(online.getTime())
+  const hasOral = Number.isFinite(oral.getTime())
+  const pending = fr ? 'À confirmer' : 'Pending'
+  function schedule(start: Date | null, label?: string) {
+    return <div className="grid gap-0.5">
+      {label && <strong>{label}</strong>}
+      <span>{fr ? 'Date' : 'Exam date'}: {start ? start.toLocaleDateString(locale, { timeZone, day: 'numeric', month: 'short', year: 'numeric' }) : pending}</span>
+      <span>{fr ? 'Heure de début' : 'Start time'}: {start ? <time dateTime={start.toISOString()}>{start.toLocaleTimeString(locale, { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} · {timeZone}</time> : pending}</span>
+    </div>
+  }
+  return <div className="mt-1 grid gap-2 text-sm text-muted">
+    {hasOnline && schedule(online, hasOral ? (fr ? 'Examen en ligne' : 'Online exam') : undefined)}
+    {hasOral && schedule(oral, fr ? 'Épreuve orale' : 'Oral exam')}
+    {!hasOnline && (hasOral ? <span>{fr ? 'Examen en ligne à confirmer' : 'Online exam time pending'}</span> : schedule(null))}
+  </div>
 }
 
 export function StudentOverview() {
@@ -248,7 +257,7 @@ export function StudentOverview() {
         <Link to="/student/examinations" className="grid min-h-[111px] content-center border border-line px-3 py-2 text-center hover:border-highlight md:col-span-2 xl:col-span-1">
           <p className="text-sm text-muted">Next test</p>
           {nextExam ? <>
-            <p className="font-heading text-xl font-bold text-highlight">{display(nextExam.program)} · Test {display(nextExam.testNumber)}</p>
+            <p className="font-heading text-xl font-bold text-highlight">{display(nextExam.program)} · TEST{display(nextExam.testNumber)}</p>
             <ExamStart exam={nextExam} />
           </> : <p className="font-heading text-2xl font-bold text-highlight">No upcoming test</p>}
         </Link>
