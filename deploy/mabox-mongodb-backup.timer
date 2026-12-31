@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly encrypted Mabox French MongoDB backup
+
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+Persistent=true
+RandomizedDelaySec=10m
+Unit=mabox-mongodb-backup.service
+
+[Install]
+WantedBy=timers.target

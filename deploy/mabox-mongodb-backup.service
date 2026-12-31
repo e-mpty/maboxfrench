@@ -1,0 +1,10 @@
+[Unit]
+Description=Encrypted Mabox French MongoDB backup
+After=mongod.service
+Requires=mongod.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/sbin/mabox-mongodb-backup
+UMask=0077

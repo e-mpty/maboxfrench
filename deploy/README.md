@@ -1,78 +1,91 @@
 # Production deployment
 
-The deployment uses GitHub Actions for CI and a five-minute systemd timer on
-the VPS for CD. The VPS polls the public repository's latest successful
-`master` CI run, downloads that exact commit over HTTPS, builds the frontend,
-and activates it. This keeps the SSH key and production secrets off GitHub
-Actions and out of source control.
+## Server layout and services
 
-## Server layout
-
-- `/var/www/maboxfrench/releases/<commit-sha>`: immutable release source and
-  frontend build.
-- `/var/www/maboxfrench/current`: symlink to the active release.
-- `/var/www/maboxfrench/shared/.env`: root-owned `0640`, group `mabox`.
-- `/var/www/maboxfrench/shared/private-uploads`: persistent private uploads.
-- `/var/www/maboxfrench/shared/logs`: PM2 logs, rotated daily and retained for
-  14 days.
-- The `mabox` system account runs the API through PM2. Nginx serves the
-  frontend and proxies `/api/` and health endpoints to `127.0.0.1:3000`.
+- `/var/www/maboxfrench/releases/<commit-sha>` contains each deployed release.
+- `/var/www/maboxfrench/current` points to the active release.
+- Backend source is under `current/src`; frontend build output is under
+  `current/frontend/dist`.
+- `/var/www/maboxfrench/shared/.env` is root-owned, group `mabox`, mode `0640`.
+- Persistent private uploads and logs live under `shared/`.
+- MongoDB Community 8.0 listens only on `127.0.0.1:27017` with authentication.
+  The app user has `readWrite` on `maboxfrench` only.
+- PM2 runs as the `mabox` account under `pm2-mabox.service`; Nginx serves the
+  frontend and proxies API and health routes to `127.0.0.1:3000`.
+- `mabox-deploy-poll.timer` checks for the latest successful master CI run
+  every five minutes and deploys its exact commit.
 
 ## Production environment
 
-`deploy/initialize-env.sh` creates the production `.env` once, generates
-independent JWT and access-code secrets directly on the VPS, and sets owner
-`root:mabox` with mode `0640`. It never prints the generated values and leaves
-an existing environment untouched. Fill in `MONGODB_URI` and `RESEND_API_KEY`
-on the VPS using `sudoedit /var/www/maboxfrench/shared/.env`; do not send these
-values in chat or commit them. The app requires all five values below before
-the deployment poller will activate a release:
+Edit values on the VPS with `sudoedit /var/www/maboxfrench/shared/.env`.
+Never paste production values into chat or source control. The MongoDB URI is
+generated on the VPS and percent-encodes its password. The Resend sender is
+`info@maboxfrench.in`; its API key must be permitted to send email.
 
-- `MONGODB_URI`: production MongoDB URI for a backed-up deployment.
-- `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET`: generated on the VPS.
-- `ACCESS_CODE_ENCRYPTION_SECRET`: generated on the VPS.
-- `RESEND_API_KEY`: valid key for the verified Mabox sender domain.
+## MongoDB backups
 
-The VPS currently has no MongoDB service or listener. Use the existing managed
-MongoDB deployment and allow the VPS public egress address if its access list
-requires it. The poller checks for non-empty required values without printing
-them.
+Nightly encrypted dumps are written to
+`/var/www/maboxfrench/shared/backups/mongodb/` and retained for 14 days.
+The backup uses `mongodump --config` so the URI is not passed on the process
+command line. Files use age encryption. The private identity is root-only at
+`/root/.config/maboxfrench/mongodb-backup-identity.txt`.
 
-## HTTPS and DNS
-
-The Nginx site listens on port 80 for staged verification. Current DNS for
-`maboxfrench.in` resolves to `37.187.140.45`; this VPS is `51.161.13.230`.
-After the application and database checks pass, point the domain A record to
-`51.161.13.230`, then issue and configure HTTPS:
+Check the most recent run and timer:
 
 ```sh
-sudo certbot --nginx -d maboxfrench.in --redirect
+sudo systemctl status mabox-mongodb-backup.timer mabox-mongodb-backup.service
+sudo journalctl -u mabox-mongodb-backup.service -n 50 --no-pager
+sudo ls -lh /var/www/maboxfrench/shared/backups/mongodb/
 ```
 
-The deploy script preserves an existing site definition and does not modify
-DNS. Keep the previous DNS target available for rollback until HTTPS checks
-pass.
+For an off-server copy, securely copy both the encrypted archive and the age
+identity to separate protected storage. Run these from the trusted workstation
+or backup host, replacing the destination with a private directory:
 
-## Future deployments and operations
+```sh
+scp -P 20047 root@51.161.13.230:/var/www/maboxfrench/shared/backups/mongodb/*.age <secure-off-server-directory>/
+scp -P 20047 root@51.161.13.230:/root/.config/maboxfrench/mongodb-backup-identity.txt <secure-off-server-directory>/
+```
 
-Push a commit to `master`. GitHub Actions runs backend tests and the frontend
-typecheck/build. Within five minutes after both checks succeed, the VPS poller
-activates that exact commit. To run one poll immediately:
+Keep the identity offline and separate from the encrypted archives. No remote
+backup provider credentials are configured, so off-server copying is currently
+manual. A restore must be planned against an isolated database first; do not
+use `mongorestore --drop` against production without an approved recovery plan.
+
+## DNS and HTTPS
+
+The production Nginx site accepts `maboxfrench.in` and `www.maboxfrench.in`.
+The apex A record currently points to `37.187.140.45`; it should point to
+`51.161.13.230` after the owner completes the approved DNS cutover. Once public
+DNS resolves to this VPS, issue certificates for both hostnames:
+
+```sh
+sudo certbot --nginx -d maboxfrench.in -d www.maboxfrench.in --redirect
+sudo certbot renew --dry-run
+```
+
+Do not run Certbot before the public DNS cutover has propagated.
+
+## Future deployments and rollback
+
+Push to `master`; CI runs backend tests and the frontend typecheck/build. The
+VPS deploys only a successful commit. To poll immediately:
 
 ```sh
 sudo systemctl start mabox-deploy-poll.service
 sudo journalctl -u mabox-deploy-poll.service -n 100 --no-pager
 ```
 
-Inspect services and app logs:
+Inspect services and application logs:
 
 ```sh
-sudo systemctl status mabox-deploy-poll.timer pm2-mabox nginx
+sudo systemctl status nginx pm2-mabox mongod mabox-deploy-poll.timer
 sudo -u mabox env PM2_HOME=/var/lib/mabox/.pm2 pm2 status
 sudo -u mabox env PM2_HOME=/var/lib/mabox/.pm2 pm2 logs maboxfrench-api
-sudo nginx -t && sudo systemctl reload nginx
+sudo nginx -t
 ```
 
-The PM2 process list is saved for reboot recovery. Uploads persist outside
-release directories, and release activation rolls back to the previous release
-if its API/database or HTTP health checks fail.
+Activation keeps previous releases. To roll back, point `current` to the
+previous release, reload its PM2 config, and validate API readiness before
+reloading Nginx. The active `current` and `shared/deployed-sha` paths identify
+the live commit.
