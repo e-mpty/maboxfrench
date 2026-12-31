@@ -1,0 +1,72 @@
+{
+  "/": {
+    "en": {
+      "title": "Online French Classes & TCF/TEF Prep | Mabox French",
+      "description": "Learn French online with live, interactive classes for A1, A2, B1, and B2. Build your speaking skills and prepare for TCF and TEF exams with Mabox French."
+    },
+    "fr": {
+      "title": "Cours de français en ligne et préparation TCF/TEF | Mabox French",
+      "description": "Apprenez le français en ligne avec des cours interactifs A1, A2, B1 et B2. Développez votre expression orale et préparez les examens TCF et TEF avec Mabox French."
+    }
+  },
+  "/exams": {
+    "en": {
+      "title": "TCF & TEF Exam Preparation Online | Mabox French",
+      "description": "Explore TCF and TEF exam preparation with practice in listening, reading, writing, and speaking, plus structured mock exams from Mabox French."
+    },
+    "fr": {
+      "title": "Préparation aux examens TCF et TEF en ligne | Mabox French",
+      "description": "Découvrez la préparation TCF et TEF avec des exercices de compréhension orale et écrite, d’expression écrite et orale, et des examens blancs."
+    }
+  },
+  "/pricing": {
+    "en": {
+      "title": "French Course & TCF/TEF Preparation Pricing | Mabox French",
+      "description": "Compare Mabox French online class options for A1, A2, B1, B2, and TCF/TEF preparation. Ask our team about the right course for your goals."
+    },
+    "fr": {
+      "title": "Tarifs des cours de français et préparation TCF/TEF | Mabox French",
+      "description": "Comparez les cours en ligne A1, A2, B1, B2 et la préparation TCF/TEF de Mabox French. Contactez notre équipe pour choisir votre parcours."
+    }
+  },
+  "/about": {
+    "en": {
+      "title": "About Mabox French | Learn French Online",
+      "description": "Meet Mabox French and discover our live online French classes, small-group learning approach, and TCF/TEF exam preparation."
+    },
+    "fr": {
+      "title": "À propos de Mabox French | Apprendre le français en ligne",
+      "description": "Découvrez Mabox French, nos cours de français en ligne, notre approche en petits groupes et notre préparation aux examens TCF et TEF."
+    }
+  },
+  "/resources": {
+    "en": {
+      "title": "French Learning Resources & Practice | Mabox French",
+      "description": "Browse French learning resources, practice materials, and exam preparation content published by Mabox French."
+    },
+    "fr": {
+      "title": "Ressources et exercices pour apprendre le français | Mabox French",
+      "description": "Parcourez les ressources, supports d’exercice et contenus de préparation aux examens publiés par Mabox French."
+    }
+  },
+  "/privacy": {
+    "en": {
+      "title": "Privacy Policy | Mabox French",
+      "description": "Read how Mabox French protects account and contact information used for classes and exam preparation."
+    },
+    "fr": {
+      "title": "Politique de confidentialité | Mabox French",
+      "description": "Découvrez comment Mabox French protège les informations de compte et de contact utilisées pour les cours et la préparation aux examens."
+    }
+  },
+  "/contact": {
+    "en": {
+      "title": "Book a Free French Demo Class | Contact Mabox French",
+      "description": "Tell Mabox French about your learning goals and preferred level to request a free online French demo class."
+    },
+    "fr": {
+      "title": "Demander un cours d’essai gratuit | Contacter Mabox French",
+      "description": "Présentez vos objectifs et votre niveau à Mabox French pour demander un cours d’essai gratuit en ligne."
+    }
+  }
+}
