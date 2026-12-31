@@ -36,13 +36,19 @@ dashboardsRouter.get('/student/dashboard', requireRoles('student'), async (req, 
     const student = await User.findById(req.user.id).select('firstName lastName email phone registrationDate currentLevel currentBatch currentEnrollment academicHistory').populate('currentBatch').lean();
     const [enrollment, sessions, results, records, spendingTotals, syllabi, resources] = await Promise.all([
       Enrollment.findOne({ student: req.user.id, status: 'active' }).populate('batch').lean(),
-      ExamSession.find({ students: req.user.id, status: { $in: ['scheduled', 'in_progress', 'active'] }, accessClosesAt: { $gte: now } }).select('name program testNumber timezone accessOpensAt accessClosesAt oralExam status').sort({ accessOpensAt: 1 }).lean(),
+      ExamSession.find({ students: req.user.id, status: { $in: ['scheduled', 'in_progress', 'active'] }, accessClosesAt: { $gt: now } }).select('name program testNumber timezone accessOpensAt accessClosesAt oralExam status').sort({ accessOpensAt: 1 }).lean(),
       ExamResult.find({ student: req.user.id }).lean(),
       FinancialRecord.find({ student: req.user.id, type: 'revenue' }).select('-bill.storageKey').sort({ date: -1 }).limit(100).lean(),
       FinancialRecord.aggregate([{ $match: { student: student._id, type: 'revenue' } }, { $group: { _id: '$currency', totalAmount: { $sum: '$amount' } } }]),
       Syllabus.find({ status: 'published', level: student.currentLevel }).lean(),
       Resource.find({ status: 'active', visibility: { $in: ['students', 'students_and_teachers'] }, $or: [{ levels: { $size: 0 } }, { levels: student.currentLevel }] }).select('-file.storageKey').lean()
     ]);
+    // Prefer a confirmed online window. A draft assignment does not grant exam access.
+    if (!sessions.length) {
+      const assigned = await ExamSession.findOne({ students: req.user.id, status: 'draft' })
+        .select('name program testNumber status').sort({ createdAt: 1 }).lean();
+      if (assigned) sessions.push(assigned);
+    }
     const spending = Object.fromEntries(spendingTotals.map(row => [row._id, row.totalAmount]));
     const visibleResults = results.map(result => { if (result.status !== 'published') { result.subjects = result.subjects.filter(subject => ['released', 'confirmed'].includes(subject.status)); result.totalScore = undefined; } return result; }).filter(result => result.status === 'published' || result.subjects.length);
     res.json({ success: true, data: { profile: student, enrollment, academicProgression: student?.academicHistory ?? [], financialSummary: { studentSpendingByCurrency: spending, records }, examinations: sessions, results: visibleResults, levelResults: combinePublishedTests(results), syllabus: syllabi, resources } });

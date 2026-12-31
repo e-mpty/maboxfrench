@@ -162,6 +162,21 @@ function recordTime(item: Item) {
   return typeof item.date === 'string' ? Date.parse(item.date) || 0 : 0
 }
 
+function ExamStart({ exam }: { exam: Item }) {
+  const fr = useLanguage() === 'fr'
+  const start = new Date(String(exam.accessOpensAt ?? ''))
+  if (exam.status === 'draft' || !Number.isFinite(start.getTime())) {
+    return <p className="text-sm text-muted">{fr ? 'Examen attribué · Date et heure à confirmer' : 'Assigned · Date and time pending'}</p>
+  }
+  const locale = fr ? 'fr-FR' : 'en-GB'
+  let timeZone = typeof exam.timezone === 'string' && exam.timezone.trim() || 'UTC'
+  try { new Intl.DateTimeFormat(locale, { timeZone }) } catch { timeZone = 'UTC' }
+  return <time dateTime={start.toISOString()} className="grid gap-0.5 text-sm text-muted">
+    <span>{start.toLocaleDateString(locale, { timeZone, day: 'numeric', month: 'short', year: 'numeric' })}</span>
+    <span>{fr ? 'Début à' : 'Starts at'} {start.toLocaleTimeString(locale, { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} · {timeZone}</span>
+  </time>
+}
+
 export function StudentOverview() {
   const [revision, setRevision] = useState(0)
   const reduced = useReducedMotion()
@@ -204,8 +219,7 @@ export function StudentOverview() {
   ) ?? allResults.find(item => Number(item.testNumber) === number)
   const levelResults = rowsOf(data?.levelResults ?? null)
   const progression = levelResults.find(item => !currentLevel || item.program === currentLevel) ?? levelResults[0]
-  const examinations = rowsOf(data?.examinations ?? null)
-  const nextExam = examinations[0]
+  const nextExam = rowsOf(data?.examinations ?? null)[0]
   const enrollmentStart = shortDate(enrollment?.startDate)
   const enrollmentEnd = shortDate(enrollment?.endDate)
   const endTime = typeof enrollment?.endDate === 'string' ? Date.parse(enrollment.endDate) : NaN
@@ -233,8 +247,10 @@ export function StudentOverview() {
         </motion.article>
         <Link to="/student/examinations" className="grid min-h-[111px] content-center border border-line px-3 py-2 text-center hover:border-highlight md:col-span-2 xl:col-span-1">
           <p className="text-sm text-muted">Next test</p>
-          <p className="font-heading text-2xl font-bold text-highlight">{nextExam ? `TEST${display(nextExam.testNumber)}` : 'No upcoming test'}</p>
-          {nextExam && <p className="text-sm text-muted">{shortDate(nextExam.accessOpensAt, false) || 'Scheduled'}</p>}
+          {nextExam ? <>
+            <p className="font-heading text-xl font-bold text-highlight">{display(nextExam.program)} · Test {display(nextExam.testNumber)}</p>
+            <ExamStart exam={nextExam} />
+          </> : <p className="font-heading text-2xl font-bold text-highlight">No upcoming test</p>}
         </Link>
       </div>
 
