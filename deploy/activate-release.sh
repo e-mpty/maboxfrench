@@ -28,7 +28,7 @@ trap rollback ERR
 if [[ ! -e /etc/nginx/sites-available/maboxfrench ]]; then
   install -o root -g root -m 0644 "$release/deploy/nginx/maboxfrench.conf" /etc/nginx/sites-available/maboxfrench
   ln -s /etc/nginx/sites-available/maboxfrench /etc/nginx/sites-enabled/maboxfrench
-elif ! grep -q 'server_name maboxfrench.in;' /etc/nginx/sites-available/maboxfrench; then
+elif ! grep -q 'server_name maboxfrench.in www.maboxfrench.in;' /etc/nginx/sites-available/maboxfrench; then
   echo 'Existing Mabox Nginx config differs; refusing to overwrite it' >&2
   exit 42
 fi
