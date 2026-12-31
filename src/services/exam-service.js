@@ -45,7 +45,10 @@ export async function generateSessionAccessCodes(examSession) {
 
 export function sanitizePaper(paper) {
   const value = paper.toObject ? paper.toObject() : structuredClone(paper);
-  for (const exercise of value.exercises ?? []) for (const question of exercise.questions ?? []) { delete question.correctAnswer; delete question.points; delete question.resourceKey; }
+  for (const exercise of value.exercises ?? []) {
+    delete exercise.adminReference;
+    for (const question of exercise.questions ?? []) { delete question.correctAnswer; delete question.points; delete question.resourceKey; }
+  }
   return value;
 }
 

@@ -1,6 +1,7 @@
 ﻿import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { motion, useReducedMotion } from 'motion/react'
+import { useLanguage } from '../localization'
 import { api, apiUrl } from '../api'
 import { Loading, Asset, Icon, Notice, Page, field, panel, primary, secondary } from '../ui'
 import { display, human, idOf, isItem, rowsOf, titleOf, useData, type Dataset, type Item } from './shared'
@@ -291,6 +292,7 @@ export function StudentOverview() {
 }
 
 export function StudentResult() {
+  const fr = useLanguage() === 'fr'
   const { id } = useParams()
   const [revision, setRevision] = useState(0)
   const { data, error, loading } = useData<Item>(`/student/exam-results/${encodeURIComponent(id ?? '')}`, revision)
@@ -301,7 +303,10 @@ export function StudentResult() {
     {data && <><header className={`${panel} p-5`}><h2 className="text-2xl">Overall result</h2><p className="mt-1 text-muted">{human(String(data.status ?? ''))}</p><p className="mt-3 font-heading text-5xl font-bold">{typeof data.totalScore === 'number' ? data.totalScore : 'Pending'}</p></header>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{subjects.map(subject => {
       const code = String(subject.code ?? '')
-      return <article key={code} className="grid gap-2 border border-line p-3"><p className="border-b border-line py-4 text-center font-heading text-6xl font-bold">{code === 'GRAMMAIRE' ? 'GR' : code}</p><h2 className="text-xl">{resultLabels[code] ?? code}</h2><p className="text-muted">{human(String(subject.status ?? ''))}</p><p className="bg-raised p-2 text-center font-heading font-bold">{typeof subject.score === 'number' ? `${subject.score}${typeof subject.maximumScore === 'number' ? ` / ${subject.maximumScore}` : ''}` : 'No score released'}</p></article>
+      return <article key={code} className="grid gap-2 border border-line p-3"><p className="border-b border-line py-4 text-center font-heading text-6xl font-bold">{code === 'GRAMMAIRE' ? 'GR' : code}</p><h2 className="text-xl">{resultLabels[code] ?? code}</h2><p className="text-muted">{human(String(subject.status ?? ''))}</p><p className="bg-raised p-2 text-center font-heading font-bold">{typeof subject.score === 'number' ? `${subject.score}${typeof subject.maximumScore === 'number' ? ` / ${subject.maximumScore}` : ''}` : 'No score released'}</p>
+        {code === 'EE' && typeof subject.feedback === 'string' && subject.feedback && <p className="whitespace-pre-line wrap-anywhere text-sm">{subject.feedback}</p>}
+        {typeof subject.estimatedNclc === 'number' && <p className="text-sm text-muted">{fr ? 'Estimation NCLC' : 'Estimated NCLC'} {subject.estimatedNclc} · {fr ? 'Exercice uniquement, sans certification officielle TCF ou TEF.' : 'Practice only. No official TCF or TEF certification.'}</p>}
+      </article>
     })}</div>{!subjects.length && <p className="text-muted">No subject scores have been released yet.</p>}</>}
     </div>
   </Page>

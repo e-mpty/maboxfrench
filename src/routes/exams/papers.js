@@ -15,13 +15,16 @@ import { AUDIO_MIME_TYPES, audioResourceResponse, normalizeAudioMimeType, questi
 import { decryptCode, finalizeExpiredAttempt, generateSessionAccessCodes, gradeAutomaticallyIfConfigured, isAutoGradable, loadSessionForStudent, studentExamOutcome, syncAttemptStatus, updateResultForAttempt } from '../../services/exam-service.js';
 import { admin, teacher, levels, subjects, program, subjectCode, audioUploadMiddleware, audioUrl, audioMimeType, optionalDuration, optionalOrder, audioResourceFields, externalAudioInput, audit, page, subjectForPaper, safeAttempt, validateSessionAccessWindow, finalizeAttemptIfDue, loadEditableQuestionPaper, deleteAudioFileIfUnreferenced, removeIncompleteAudioUpload, availablePaperAccess, validateSessionForSchedule, templateErrors } from './support.js'
 const router = Router();
+const paperInput = z.object({ program, testNumber: z.union([z.literal(1), z.literal(2)]), subject: subjectCode, title: z.string().min(1).max(300), instructions: z.string().max(10_000).optional(), durationMinutes: z.number().int().positive(), exercises: z.array(z.object({ exerciseNumber: z.number().int().positive(), name: z.string().max(200).optional(), title: z.string().max(200).optional(), contentHeading: z.string().max(300).optional(), content: z.string().max(50_000).optional(), adminReference: z.string().max(50_000).optional(), instructions: z.string().max(10_000).optional(), durationMinutes: z.number().int().positive().optional(), resourceKeys: z.array(z.string()).default([]), questions: z.array(z.object({ questionNumber: z.number().int().positive(), prompt: z.string().min(1).max(10_000), type: z.enum(['single_choice', 'multiple_choice', 'short_text', 'long_text']), options: z.array(z.object({ optionId: z.string().min(1).max(32), text: z.string().min(1).max(4000) })).default([]), correctAnswer: z.unknown().optional(), points: z.number().min(0).default(1), resourceKey: z.string().optional(), audioResourceId: objectIdSchema.optional() })).default([]) })).default([]) }).strict();
+export async function createDraft(req, input, source = {}) {
+  const body = paperInput.parse(input);
+  const item = await QuestionPaper.create({ ...body, createdBy: req.user.id, status: 'draft', version: 1 });
+  await audit(req, 'question_paper.create', 'question_paper', item.id, { program: item.program, subject: item.subject, ...source });
+  return questionPaperResponse(item);
+}
 router.post('/question-papers', admin, async (req, res, next) => {
-  try {
-    const body = z.object({ program, testNumber: z.union([z.literal(1), z.literal(2)]), subject: subjectCode, title: z.string().min(1).max(300), instructions: z.string().max(10_000).optional(), durationMinutes: z.number().int().positive(), exercises: z.array(z.object({ exerciseNumber: z.number().int().positive(), name: z.string().max(200).optional(), title: z.string().max(200).optional(), contentHeading: z.string().max(300).optional(), content: z.string().max(50_000).optional(), adminReference: z.string().max(50_000).optional(), instructions: z.string().max(10_000).optional(), durationMinutes: z.number().int().positive().optional(), resourceKeys: z.array(z.string()).default([]), questions: z.array(z.object({ questionNumber: z.number().int().positive(), prompt: z.string().min(1).max(10_000), type: z.enum(['single_choice', 'multiple_choice', 'short_text', 'long_text']), options: z.array(z.object({ optionId: z.string().min(1).max(32), text: z.string().min(1).max(4000) })).default([]), correctAnswer: z.unknown().optional(), points: z.number().min(0).default(1), resourceKey: z.string().optional(), audioResourceId: objectIdSchema.optional() })).default([]) })).default([]) }).strict().parse(req.body);
-    const item = await QuestionPaper.create({ ...body, createdBy: req.user.id, status: 'draft', version: 1 });
-    await audit(req, 'question_paper.create', 'question_paper', item.id, { program: item.program, subject: item.subject });
-    res.status(201).json({ success: true, data: await questionPaperResponse(item) });
-  } catch (e) { next(e); }
+  try { res.status(201).json({ success: true, data: await createDraft(req, req.body) }); }
+  catch (e) { next(e); }
 });
 router.get('/question-papers', async (req, res, next) => {
   try {

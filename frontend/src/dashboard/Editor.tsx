@@ -268,7 +268,7 @@ function StructuredField({ kind, value, onChange, criteria }: { kind: string; va
     const questions = recordsOf(exercise.questions)
     const updateExercise = (key: string, next: unknown) => updateRows(rows.map((row, i) => i === exerciseIndex ? { ...row, [key]: next } : row))
     return <fieldset key={exerciseIndex} className="grid gap-3 border border-line p-3"><legend className="px-1 font-bold">Exercise {exerciseIndex + 1}</legend>
-      <div className="grid gap-2 sm:grid-cols-2"><FieldInput label="Name" value={exercise.name} onChange={next => updateExercise('name', next)} /><FieldInput label="Title" value={exercise.title} onChange={next => updateExercise('title', next)} /><FieldInput label="Content heading" value={exercise.contentHeading} onChange={next => updateExercise('contentHeading', next)} /><FieldInput label="Duration (minutes)" value={exercise.durationMinutes} onChange={next => updateExercise('durationMinutes', next)} type="number" /><FieldArea label="Instructions" value={exercise.instructions} onChange={next => updateExercise('instructions', next)} /><FieldArea label="Exercise content" value={exercise.content} onChange={next => updateExercise('content', next)} /></div>
+      <div className="grid gap-2 sm:grid-cols-2"><FieldInput label="Name" value={exercise.name} onChange={next => updateExercise('name', next)} /><FieldInput label="Title" value={exercise.title} onChange={next => updateExercise('title', next)} /><FieldInput label="Content heading" value={exercise.contentHeading} onChange={next => updateExercise('contentHeading', next)} /><FieldInput label="Duration (minutes)" value={exercise.durationMinutes} onChange={next => updateExercise('durationMinutes', next)} type="number" /><FieldArea label="Instructions" value={exercise.instructions} onChange={next => updateExercise('instructions', next)} /><FieldArea label="Marking notes (admin only)" value={exercise.adminReference} onChange={next => updateExercise('adminReference', next)} /><FieldArea label="Exercise content" value={exercise.content} onChange={next => updateExercise('content', next)} /></div>
       <div className="grid gap-3"><h5 className="font-bold">Questions</h5>{questions.map((question, questionIndex) => {
         const options = recordsOf(question.options)
         const choice = question.type === 'single_choice' || question.type === 'multiple_choice'
@@ -362,6 +362,7 @@ function serializeStructured(kind: string, value: unknown): unknown {
     ...(textOf(exercise.name) ? { name: textOf(exercise.name) } : {}),
     ...(textOf(exercise.title) ? { title: textOf(exercise.title) } : {}),
     ...(textOf(exercise.contentHeading) ? { contentHeading: textOf(exercise.contentHeading) } : {}),
+    ...(textOf(exercise.adminReference) ? { adminReference: textOf(exercise.adminReference) } : {}),
     ...(textOf(exercise.content) ? { content: textOf(exercise.content) } : {}),
     ...(textOf(exercise.instructions) ? { instructions: textOf(exercise.instructions) } : {}),
     ...(textOf(exercise.durationMinutes) ? { durationMinutes: Number(exercise.durationMinutes) } : {}),

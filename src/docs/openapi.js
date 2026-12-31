@@ -1,4 +1,7 @@
 const operations = [
+  ['get','/admin/exam-assistance/usage','Exams','Monthly exam assistance usage and budget',true,false,'admin'],
+  ['post','/admin/exam-assistance/papers','Exams','Create an EE or CE draft from an active template',true,true,'admin'],
+  ['post','/admin/exam-attempts/{attemptId}/writing-review','Exams','Suggest EE feedback and mark without grading',true,true,'admin'],
   ['post','/auth/login','Authentication','Sign in with email and password',false,true],
   ['post','/auth/logout','Authentication','Log out of the current browser tab session',true,false],
   ['post','/auth/refresh','Authentication','Rotate the HttpOnly refresh cookie',false,false],
@@ -80,6 +83,8 @@ const operations = [
 
 const response = description => ({ description, content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiEnvelope' } } } });
 const requestSchemas = {
+  '/admin/exam-assistance/papers': 'GeneratePracticePaper',
+  '/admin/exam-attempts/{attemptId}/writing-review': 'WritingReview',
   '/auth/login': 'LoginRequest', '/auth/change-password': 'ChangePasswordRequest', '/auth/forgot-password': 'ForgotPasswordRequest', '/auth/reset-password': 'ResetPasswordRequest',
   '/users': 'CreateUserRequest', '/admission-requests': 'AdmissionRequestInput', '/admission-requests/{id}/status': 'AdmissionReviewRequest', '/batches': 'CreateBatchRequest', '/enrollments': 'CreateEnrollmentRequest',
   '/batches/{id}': 'UpdateBatchRequest', '/financial-records': 'FinancialRecordInput', '/financial-records/{id}': 'UpdateFinancialRecordRequest',
@@ -162,7 +167,12 @@ export const openapi = {
     ScheduleExamRequest: { type: 'object', required: ['timezone', 'accessOpensAt', 'accessClosesAt', 'totalDurationMinutes'], properties: { timezone: { type: 'string' }, accessOpensAt: { type: 'string', format: 'date-time' }, accessClosesAt: { type: 'string', format: 'date-time' }, totalDurationMinutes: { type: 'integer', minimum: 1, description: 'Includes configured breaks and must cover all subject durations.' }, breakMinutes: { type: 'integer', minimum: 0 } } },
     EnterExamRequest: { type: 'object', required: ['code'], properties: { code: { type: 'string', minLength: 16 } } },
     SaveAnswerRequest: { type: 'object', required: ['subjectCode', 'questionId', 'response'], properties: { subjectCode: { enum: ['GRAMMAIRE', 'EE', 'EO', 'CE', 'CO'] }, questionId: { type: 'string' }, response: {} } },
-    ManualGradeRequest: { type: 'object', required: ['subject', 'score'], properties: { subject: { enum: ['GRAMMAIRE', 'EE', 'EO', 'CE', 'CO'] }, score: { type: 'number', minimum: 0, maximum: 200 }, feedback: { type: 'string' } } },
+    GeneratePracticePaper: { type: 'object', additionalProperties: false, required: ['template', 'testNumber', 'subject', 'count', 'durationMinutes'], properties: {
+      template: { $ref: '#/components/schemas/ObjectId' }, testNumber: { type: 'integer', enum: [1, 2] }, subject: { enum: ['EE', 'CE'] },
+      count: { type: 'integer', minimum: 1, maximum: 40, description: 'At most 6 for EE' }, durationMinutes: { type: 'integer', minimum: 1, maximum: 1440 }, topic: { type: 'string', maxLength: 600 }
+    } },
+    WritingReview: { type: 'object', additionalProperties: false, required: ['subject'], properties: { subject: { enum: ['EE'] } } },
+    ManualGradeRequest: { type: 'object', required: ['subject', 'score'], properties: { subject: { enum: ['GRAMMAIRE', 'EE', 'EO', 'CE', 'CO'] }, score: { type: 'number', minimum: 0, maximum: 200 }, feedback: { type: 'string', maxLength: 4000 }, reviewVersion: { type: 'integer', minimum: 0, description: 'Admin approval of an EE suggestion only. Use the version returned by writing-review.' } } },
     ApiEnvelope: { type: 'object', properties: { success: { type: 'boolean' }, data: {}, error: { type: 'object', properties: { code: { type: 'string' }, message: { type: 'string' }, details: { type: 'array', items: {} }, requestId: { type: 'string' } } } }, required: ['success'] }
   } }
 };

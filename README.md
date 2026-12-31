@@ -2,6 +2,10 @@
 
 React/Vite web application and Node.js/Express API for the Mabox French institute. MongoDB is always selected as database `maboxfrench`; `MONGODB_URI` selects the server/replica set and credentials.
 
+## Optional exam assistance
+
+Only administrators can request EE writing suggestions or generate EE and CE practice papers. Manual creation, grading and publishing remain available without a key. See [exam assistance setup and review](docs/exam-assistance.md) for configuration, spending controls, approval and validation.
+
 ## Development
 
 1. Use Node.js 22 or newer and preferably a MongoDB replica set. Admission review and password recovery require transaction support; enrollment creation also supports standalone MongoDB with guarded writes and compensating rollback.

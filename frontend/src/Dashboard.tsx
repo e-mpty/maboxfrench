@@ -1,3 +1,4 @@
+import { PaperGenerator, WritingReview } from './dashboard/ExamAssistance'
 ﻿import { useEffect, useState, type FormEvent } from 'react'
 import { useRef } from 'react'
 import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
@@ -226,6 +227,10 @@ function Collection({ role, section, title, endpoint }: { role: Role; section: s
   function done() { setEditor(undefined); setVersion(v => v + 1); setSuccess('Changes saved.') }
   return <section className="grid min-w-0 gap-4">
     <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-2xl">{title}</h2>{create && <button className={primary} onClick={() => { setEditor({ action: create }); setSuccess('') }}><Icon name="add-line" />{create.label}</button>}</div>
+    {role === 'admin' && section === 'papers' && <PaperGenerator created={name => {
+      setQuery(''); setSearch(''); setPage(1); done()
+      setSuccess((language === 'fr' ? 'Brouillon enregistré · ' : 'Draft saved · ') + name)
+    }} />}
     {section !== 'overview' && section !== 'profile' && <div className="grid gap-1"><div className="flex flex-wrap gap-2"><input className={`${field} basis-44 flex-1`} aria-label={`Search ${title.toLowerCase()}`} value={query} onChange={e => { setQuery(e.target.value); setPage(1) }} placeholder={collectionSection === 'users' ? 'Search by name or email' : `Search ${title.toLowerCase()}`} />{query && <button type="button" className={secondary} onClick={() => { setQuery(''); setSearch(''); setPage(1) }}>Clear</button>}</div><p role="status" aria-live="polite" className="text-xs text-muted">{query.trim() && search !== query.trim() ? 'Searching…' : search ? `${pagination(data ?? null)?.total ?? records.length} matching ${title.toLowerCase()}` : `Type to search ${title.toLowerCase()}`}</p></div>}
     <Notice error={error} success={success} />
     {error && <button className={`${secondary} justify-self-start`} onClick={() => setVersion(v => v + 1)}>Try again</button>}
@@ -267,7 +272,7 @@ function Collection({ role, section, title, endpoint }: { role: Role; section: s
             <div className="flex flex-wrap gap-2 empty:hidden">{role === 'admin' && section === 'finance' && item.type === 'revenue' && Boolean(item.student) && <PaymentBillUpload id={idOf(item)} hasBill={isItem(item.bill)} onUploaded={() => { setVersion(v => v + 1); setSuccess('Payment bill uploaded.') }} />}{role === 'student' && section === 'finance' && item.type === 'revenue' && isItem(item.bill) && <PaymentBillDownload id={idOf(item)} />}{section === 'resources' && item.status !== 'archived' && <Download id={idOf(item)} />}{role === 'student' && section === 'examinations' && item.studentOutcome === 'in_progress' ? <Link className={primary} to={`/student/exam/lobby/${encodeURIComponent(String(item.studentAttemptId ?? ''))}`}>Resume exam</Link> : role === 'student' && section === 'examinations' && (item.studentOutcome === 'completed' || item.studentOutcome === 'missed') ? <p className="self-center text-sm text-muted">{item.studentOutcome === 'completed' ? 'Exam window closed · completed' : 'Exam window closed · missed'}</p> : role === 'student' && section === 'examinations' ? <Link className={primary} to={`/student/exam/${idOf(item)}`}>View exam</Link> : null}{role === 'teacher' && section === 'students' && <Link className={secondary} to={`/teacher/progression/${idOf(item)}`}>View progression</Link>}
               {(role === 'admin' || role === 'teacher') && section === 'attempts' && <button className={secondary} onClick={() => setReviewingAttempt(current => current === idOf(item) ? '' : idOf(item))}>{reviewingAttempt === idOf(item) ? 'Hide answers' : 'Review writing'}</button>}
             </div>
-            {(role === 'admin' || (role === 'teacher' && section === 'attempts')) && section === 'attempts' && reviewingAttempt === idOf(item) && <AttemptAnswerReview attemptId={idOf(item)} role={role} />}
+            {(role === 'admin' || (role === 'teacher' && section === 'attempts')) && section === 'attempts' && reviewingAttempt === idOf(item) && <AttemptAnswerReview attemptId={idOf(item)} role={role} approved={() => { setReviewingAttempt(''); done() }} />}
             {editor?.item === item && <Editor key={editor.action.label} action={editor.action} item={item} path={editor.action.endpoint ?? (role === 'teacher' && section === 'attempts' ? `/admin/exam-attempts/${idOf(item)}` : `${endpoint}/${idOf(item)}`)} close={() => setEditor(undefined)} done={done} />}
           </li>
         })}
@@ -280,7 +285,7 @@ function Collection({ role, section, title, endpoint }: { role: Role; section: s
   </section>
 }
 
-function AttemptAnswerReview({ attemptId, role = 'admin' }: { attemptId: string; role?: Role }) {
+function AttemptAnswerReview({ attemptId, role, approved }: { attemptId: string; role: Role; approved: () => void }) {
   const reduced = useReducedMotion()
   const { data, error, loading } = useData<Item>(`/${role === 'teacher' ? 'teacher' : 'admin'}/exam-attempts/${encodeURIComponent(attemptId)}`)
   const papers = rowsOf(data?.paperSnapshots ?? null).filter(paper => paper.subject === 'EE')
@@ -298,6 +303,8 @@ function AttemptAnswerReview({ attemptId, role = 'admin' }: { attemptId: string;
         <div><h5 className="font-bold">{human(code)} · {display(paper.title)}</h5><p className="text-sm text-muted">Subject status: {human(String(subject?.status ?? 'not started'))}</p></div>
         {rowsOf(paper.exercises ?? null).map((exercise, exerciseIndex) => <section key={idOf(exercise) || exerciseIndex} className="grid gap-2">
           <h6 className="font-bold">{String(exercise.title ?? exercise.name ?? `Exercise ${exercise.exerciseNumber ?? exerciseIndex + 1}`)}</h6>
+          {typeof exercise.content === 'string' && <p className="whitespace-pre-wrap text-sm">{exercise.content}</p>}
+          {role === 'admin' && typeof exercise.adminReference === 'string' && <p className="whitespace-pre-wrap text-sm text-muted">{exercise.adminReference}</p>}
           {rowsOf(exercise.questions ?? null).map((question, questionIndex) => {
             const saved = answers.find(answer => String(answer.questionId ?? '') === idOf(question))
             const response = saved?.response
@@ -314,6 +321,8 @@ function AttemptAnswerReview({ attemptId, role = 'admin' }: { attemptId: string;
         </section>)}
       </article>
     })}
+    {role === 'admin' && papers.length > 0 && subjects.some(s => s.code === 'EE' && s.score == null && ['submitted', 'pending_review'].includes(String(s.status))) &&
+      <WritingReview attemptId={attemptId} approved={approved} />}
     {!loading && !error && !papers.length && <p className="text-sm text-muted">No answer paper snapshots were recorded for this attempt.</p>}
   </motion.section>
 }

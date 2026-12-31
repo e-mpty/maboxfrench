@@ -80,7 +80,7 @@ export async function api<T>(path: string, method = 'GET', data?: unknown, publi
   const initial = current
   const initialGeneration = generation
   const request = async (token?: string) => unpack((await http.request<Envelope<T>>({
-    url: path, method, data, headers: {
+    url: path, method, data, ...(path.startsWith('/admin/exam-assistance/') || path.endsWith('/writing-review') ? { timeout: 115000 } : {}), headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(path.startsWith('/auth/') ? { 'X-Auth-Tab': getAuthTabId() } : {}),
     },
