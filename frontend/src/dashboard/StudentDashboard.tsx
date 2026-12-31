@@ -1,4 +1,4 @@
-﻿import { useState, type FormEvent } from 'react'
+﻿import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { motion, useReducedMotion } from 'motion/react'
 import { useLanguage } from '../localization'
@@ -162,6 +162,39 @@ function recordTime(item: Item) {
   return typeof item.date === 'string' ? Date.parse(item.date) || 0 : 0
 }
 
+const motivationalMessages = [
+  ['Every new word brings you closer to your first conversation.', 'Chaque nouveau mot vous rapproche de votre première conversation.'],
+  ['Try one sentence out loud today. Start with something you love.', 'Dites une phrase à voix haute aujourd’hui. Parlez de ce que vous aimez.'],
+  ['A mistake gives you something specific to practise.', 'Une erreur vous montre précisément quoi travailler.'],
+  ['Five minutes of French today is a step forward.', 'Cinq minutes de français aujourd’hui, c’est déjà un pas en avant.'],
+  ['Recognised a word in a song? That counts as progress.', 'Vous avez reconnu un mot dans une chanson ? C’est un progrès.'],
+  ['Tell yourself in French what you did this morning.', 'Racontez votre matinée en français.'],
+  ['Try using a word you learned yesterday in a new sentence.', 'Utilisez un mot appris hier dans une nouvelle phrase.'],
+  ['It’s fine to pause while you find the right word.', 'Prenez le temps de chercher le mot juste.'],
+  ['Read a familiar passage again and notice what feels easier.', 'Relisez un passage et repérez ce qui vous paraît plus facile.'],
+  ['You can say a lot with a few well-chosen words.', 'Quelques mots bien choisis peuvent en dire long.'],
+  ['Ask one question in French today. See where it takes you.', 'Posez une question en français aujourd’hui. Où vous mènera-t-elle ?'],
+  ['Listen again. You may catch something new this time.', 'Écoutez encore une fois. Vous repérerez peut-être un nouveau détail.'],
+  ['One short conversation can make the next one easier.', 'Une courte conversation peut faciliter la suivante.'],
+  ['Try describing the view from your window in French.', 'Essayez de décrire en français la vue depuis votre fenêtre.'],
+  ['Your accent is part of your story. Keep speaking.', 'Votre accent fait partie de votre histoire. Continuez à parler.'],
+  ['Forgot a word? Try explaining it with words you know.', 'Un mot vous échappe ? Décrivez-le avec les mots que vous connaissez.'],
+  ['Take a moment to notice how much you already understand.', 'Prenez le temps de remarquer tout ce que vous comprenez déjà.'],
+  ['Write one line about something that made you smile today.', 'Écrivez une phrase sur ce qui vous a fait sourire aujourd’hui.'],
+  ['Returning after a break? Start with a phrase you enjoy.', 'Vous reprenez après une pause ? Commencez par une phrase que vous aimez.'],
+  ['Think of one thing you can say now that you couldn’t say last month.', 'Pensez à une chose que vous savez dire aujourd’hui et qui vous échappait le mois dernier.'],
+] as const
+
+function Motivation() {
+  const fr = useLanguage() === 'fr'
+  const [index, setIndex] = useState(0)
+  useEffect(() => {
+    const timer = window.setInterval(() => setIndex(i => (i + 1) % motivationalMessages.length), 20 * 60 * 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  return <p key={index} className="content-arrive text-sm text-muted">{motivationalMessages[index][fr ? 1 : 0]}</p>
+}
+
 function ExamStart({ exam }: { exam: Item }) {
   const fr = useLanguage() === 'fr'
   const online = new Date(String(exam.accessOpensAt ?? ''))
@@ -169,21 +202,11 @@ function ExamStart({ exam }: { exam: Item }) {
   const locale = fr ? 'fr-FR' : 'en-GB'
   let timeZone = typeof exam.timezone === 'string' && exam.timezone.trim() || 'UTC'
   try { new Intl.DateTimeFormat(locale, { timeZone }) } catch { timeZone = 'UTC' }
-  const hasOnline = Number.isFinite(online.getTime())
-  const hasOral = Number.isFinite(oral.getTime())
-  const pending = fr ? 'À confirmer' : 'Pending'
-  function schedule(start: Date | null, label?: string) {
-    return <div className="grid gap-0.5">
-      {label && <strong>{label}</strong>}
-      <span>{fr ? 'Date' : 'Exam date'}: {start ? start.toLocaleDateString(locale, { timeZone, day: 'numeric', month: 'short', year: 'numeric' }) : pending}</span>
-      <span>{fr ? 'Heure de début' : 'Start time'}: {start ? <time dateTime={start.toISOString()}>{start.toLocaleTimeString(locale, { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} · {timeZone}</time> : pending}</span>
-    </div>
-  }
-  return <div className="mt-1 grid gap-2 text-sm text-muted">
-    {hasOnline && schedule(online, hasOral ? (fr ? 'Examen en ligne' : 'Online exam') : undefined)}
-    {hasOral && schedule(oral, fr ? 'Épreuve orale' : 'Oral exam')}
-    {!hasOnline && (hasOral ? <span>{fr ? 'Examen en ligne à confirmer' : 'Online exam time pending'}</span> : schedule(null))}
-  </div>
+  const start = Number.isFinite(online.getTime()) ? online : oral
+  if (!Number.isFinite(start.getTime())) return null
+  const date = start.toLocaleDateString(locale, { timeZone, day: 'numeric', month: 'short', year: 'numeric' }).toLowerCase()
+  const time = start.toLocaleTimeString('en-US', { timeZone, hour: '2-digit', minute: '2-digit', hour12: true }).replace(/\s/g, '')
+  return <time dateTime={start.toISOString()} className="mt-1 whitespace-nowrap text-sm text-muted">{date} | {time}</time>
 }
 
 export function StudentOverview() {
@@ -236,9 +259,6 @@ export function StudentOverview() {
   const latestScore = typeof latestResult?.totalScore === 'number'
     ? scoreOutOfTen(latestResult.totalScore, latestResult.maximumScore)
     : currentLevel || '—'
-  const latestScoreDetail = latestResult
-    ? `${currentLevel || display(latestResult.program)} · ${trendLabel}`
-    : 'Every new word brings you closer to your first conversation.'
 
   return <section className="grid min-w-0 gap-4 p-3 sm:p-4">
     <Notice error={error} />
@@ -252,7 +272,8 @@ export function StudentOverview() {
         </motion.article>
         <motion.article initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: 0.04 }} className="grid min-h-[111px] content-center border border-line bg-raised px-3 py-2">
           <p className="truncate font-heading text-5xl font-bold tabular-nums">{latestScore}</p>
-          <p className="flex min-w-0 items-center gap-2 text-sm text-muted"><Asset file="5d42e8ebcd088b09.svg" className={`size-6 ${trendLabel === 'Decreasing' ? '-scale-y-100' : ''}`} /><span className="min-w-0">{latestScoreDetail}</span></p>
+          {latestResult && <p className="text-sm text-muted">{currentLevel || display(latestResult.program)} · {trendLabel}</p>}
+          <Motivation />
         </motion.article>
         <Link to="/student/examinations" className="grid min-h-[111px] content-center border border-line px-3 py-2 text-center hover:border-highlight md:col-span-2 xl:col-span-1">
           <p className="text-sm text-muted">Next test</p>
