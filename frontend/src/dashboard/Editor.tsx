@@ -12,6 +12,7 @@ export type Action = { label: string; inputs?: Input[]; method: string; endpoint
 type ReferenceCriteria = { level?: string; program?: string; testNumber?: number }
 const input = (name: string, kind?: string, optional?: boolean, nullable = false): Input => ({ name, kind, optional, nullable })
 const select = (name: string, options: string[], optional = false): Input => ({ name, options, optional })
+const services: Input = { name: 'services', kind: 'pricing-services' }
 const identity = [input('firstName'), input('lastName'), input('email', 'email'), input('phone', 'tel', true)]
 const program = select('program', levels)
 const subject = select('subject', ['GRAMMAIRE', 'EE', 'EO', 'CE', 'CO'])
@@ -26,7 +27,7 @@ const referenceEndpoints = {
 type ReferenceKind = keyof typeof referenceEndpoints
 const isReferenceKind = (kind: string): kind is ReferenceKind => Object.prototype.hasOwnProperty.call(referenceEndpoints, kind)
 export const createActions: Record<string, Action> = {
-  'website-pricing': { label: 'Add pricing plan', method: 'POST', inputs: [input('nameEn'), input('nameFr'), input('audienceEn', 'text', true), input('audienceFr', 'text', true), input('descriptionEn', 'textarea', true), input('descriptionFr', 'textarea', true), input('level'), input('price', 'number'), input('currency'), input('billingEn'), input('billingFr'), input('featuresEn', 'textarea', true), input('featuresFr', 'textarea', true), input('buttonEn'), input('buttonFr'), input('destination'), select('highlighted', ['false', 'true']), select('visible', ['true', 'false']), input('order', 'number', true)] },
+  'website-pricing': { label: 'Add pricing plan', method: 'POST', inputs: [input('nameEn'), input('nameFr'), input('audienceEn', 'text', true), input('audienceFr', 'text', true), input('descriptionEn', 'textarea', true), input('descriptionFr', 'textarea', true), input('level'), input('price', 'number'), input('currency'), input('billingEn'), input('billingFr'), services, input('buttonEn'), input('buttonFr'), input('destination'), select('highlighted', ['false', 'true']), select('visible', ['true', 'false']), input('order', 'number', true)] },
   'website-social': { label: 'Add social link', method: 'POST', inputs: [input('platform'), { ...select('icon', socialIconOptions), label: 'RemixIcon social icon' }, input('url', 'url'), select('visible', ['true', 'false']), input('order', 'number', true)] },
   'website-contacts': { label: 'Add contact', method: 'POST', inputs: [select('type', ['phone', 'email']), input('value'), input('labelEn', 'text', true), input('labelFr', 'text', true), select('visible', ['true', 'false']), input('order', 'number', true)] },
   'website-testimonials': { label: 'Add testimonial', method: 'POST', inputs: [input('name'), input('roleEn', 'text', true), input('roleFr', 'text', true), input('textEn', 'textarea'), input('textFr', 'textarea'), input('destinationUrl', 'url', true), select('visible', ['true', 'false']), input('order', 'number', true)] },
@@ -51,6 +52,11 @@ const archive: Action = { label: 'Archive', method: 'DELETE', confirm: true }
 export function rowActions(section: string, item: Item, role: Role = 'admin'): Action[] {
   if (section.startsWith('website-')) {
     const create = createActions[section]
+    if (section === 'website-pricing') return [
+      patch('Manage services', [services]),
+      { ...create, label: 'Edit', method: 'PATCH' },
+      archive,
+    ]
     if (section === 'website-videos') return [
       { ...create, label: 'Edit', method: 'PATCH' },
       patch('Choose homepage destination', [{ ...select('homepageSlot', ['none', 'tcf_speaking', 'student_view', 'teacher_view']), label: 'Homepage destination' }]),
@@ -186,6 +192,26 @@ function FieldInput({ label, value, onChange, type = 'text', required = false, m
 
 function FieldArea({ label, value, onChange }: { label: string; value: unknown; onChange: (value: string) => void }) {
   return <Label title={label}><textarea className={field} rows={3} value={textOf(value)} onChange={e => onChange(e.target.value)} /></Label>
+}
+
+function PricingServices({ item }: { item?: Item }) {
+  const [rows, setRows] = useState(() => {
+    const en = Array.isArray(item?.featuresEn) ? item.featuresEn : []
+    const fr = Array.isArray(item?.featuresFr) ? item.featuresFr : []
+    return Array.from({ length: Math.max(en.length, fr.length) }, (_, index) => ({
+      id: index, en: textOf(en[index]), fr: textOf(fr[index]),
+    }))
+  })
+  return <fieldset className="grid min-w-0 gap-3">
+    <legend className="mb-2 font-bold">Services</legend>
+    {rows.map(row => <div key={row.id} className="grid min-w-0 items-end gap-2 border border-line p-3 md:grid-cols-[1fr_1fr_auto]">
+      <Label title="English"><input className={field} name="featuresEn" lang="en" required pattern=".*\S.*" maxLength={300} defaultValue={row.en} /></Label>
+      <Label title="French"><input className={field} name="featuresFr" lang="fr" required pattern=".*\S.*" maxLength={300} defaultValue={row.fr} /></Label>
+      <button type="button" className={secondary} onClick={() => setRows(rows.filter(entry => entry.id !== row.id))}>Remove service</button>
+    </div>)}
+    <button type="button" className={secondary + ' justify-self-start'} disabled={rows.length >= 30}
+      onClick={() => setRows([...rows, { id: (rows.at(-1)?.id ?? -1) + 1, en: '', fr: '' }])}>Add service</button>
+  </fieldset>
 }
 
 function StructuredField({ kind, value, onChange, criteria }: { kind: string; value: unknown; onChange: (value: unknown) => void; criteria?: ReferenceCriteria }) {
@@ -462,6 +488,11 @@ export function Editor({ action, path, item, close, done }: { action: Action; pa
       const raw = new FormData(e.currentTarget)
       const data = { ...action.payload }
       for (const param of action.inputs ?? []) {
+        if (param.kind === 'pricing-services') {
+          // Send empty arrays too, so removing the final service clears both languages.
+          for (const key of ['featuresEn', 'featuresFr']) data[key] = raw.getAll(key).map(value => String(value).trim())
+          continue
+        }
         const value = raw.get(param.name)
         if (structuredKinds.has(param.kind ?? '')) {
           if (param.kind === 'audio-resources') continue
@@ -518,13 +549,14 @@ export function Editor({ action, path, item, close, done }: { action: Action; pa
     <h3 className="text-lg">{action.label}</h3>{action.confirm && <p className="text-muted">Confirm this change to the record.</p>}
     {action.inputs?.map(({ name, label, kind, options, optional }, index) => {
       if (hasRoleField && formContext.role !== 'student' && ['currentLevel', 'currentBatch'].includes(name)) return null
+      if (kind === 'pricing-services') return <PricingServices key={name} item={item} />
       const value = item?.[name]
       if (kind === 'date' || kind === 'datetime-local') return <div key={name} className="grid gap-1.5"><Label title={label ?? human(name)}><DateTimePicker name={name} value={pickerValues[name] ?? textOf(value)} onChange={next => setPickerValues(current => ({ ...current, [name]: next }))} includeTime={kind === 'datetime-local'} required={!optional} /></Label></div>
       const dateValue = typeof value === 'string' && kind === 'date' ? value.slice(0, 10) : undefined
-      const initial = dateValue ?? (typeof value === 'number' || typeof value === 'string' ? String(value) : '')
+      const initial = dateValue ?? (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean' ? String(value) : '')
       const fieldKind = kind ?? ''
       const referenceKind = isReferenceKind(fieldKind) ? fieldKind : undefined
-      return <div key={name} className="grid gap-1.5">{label && structuredKinds.has(fieldKind) ? <span className="text-sm">{label}</span> : null}{structuredKinds.has(fieldKind) ? <StructuredField kind={fieldKind} value={structured[name]} onChange={next => setStructured(current => ({ ...current, [name]: next }))} criteria={fieldKind === 'paper-list' || fieldKind === 'student-list' ? referenceCriteria(name, fieldKind === 'paper-list' ? 'paper-reference' : 'student-reference') : undefined} /> : referenceKind ? <ReferenceSelect kind={referenceKind} name={name} label={label ?? human(name)} optional={optional} initial={initial} autoFocus={index === 0} criteria={referenceCriteria(name, referenceKind)} /> : <Label title={label ?? human(name)}>{options ? <select autoFocus={index === 0} name={name} className={field} defaultValue={options.includes(initial) ? initial : optional ? '' : options[0]} required={!optional} onChange={event => { if (['role', 'currentLevel', 'program'].includes(name)) setFormContext(current => ({ ...current, [name]: event.target.value })) }}>{optional && <option value="">No selection</option>}{options.map(option => <option key={option} value={option}>{option}</option>)}</select> : kind === 'textarea' ? <textarea autoFocus={index === 0} name={name} className={field} defaultValue={initial} required={!optional} rows={3} /> : <input autoFocus={index === 0} name={name} type={kind || 'text'} step={['amount', 'score'].includes(name) ? 'any' : undefined} className={field} defaultValue={kind === 'file' || kind === 'password' ? undefined : initial} minLength={kind === 'password' ? 12 : undefined} required={!optional} onChange={event => { if (name === 'testNumber') setFormContext(current => ({ ...current, testNumber: event.target.value })) }} />}</Label>}</div>
+      return <div key={name} className="grid gap-1.5">{label && structuredKinds.has(fieldKind) ? <span className="text-sm">{label}</span> : null}{structuredKinds.has(fieldKind) ? <StructuredField kind={fieldKind} value={structured[name]} onChange={next => setStructured(current => ({ ...current, [name]: next }))} criteria={fieldKind === 'paper-list' || fieldKind === 'student-list' ? referenceCriteria(name, fieldKind === 'paper-list' ? 'paper-reference' : 'student-reference') : undefined} /> : referenceKind ? <ReferenceSelect kind={referenceKind} name={name} label={label ?? human(name)} optional={optional} initial={initial} autoFocus={index === 0} criteria={referenceCriteria(name, referenceKind)} /> : <Label title={label ?? human(name)}>{options ? <select autoFocus={index === 0} name={name} className={field} defaultValue={options.includes(initial) ? initial : optional ? '' : options[0]} required={!optional} onChange={event => { if (['role', 'currentLevel', 'program'].includes(name)) setFormContext(current => ({ ...current, [name]: event.target.value })) }}>{optional && <option value="">No selection</option>}{options.map(option => <option key={option} value={option}>{option}</option>)}</select> : kind === 'textarea' ? <textarea autoFocus={index === 0} name={name} className={field} defaultValue={initial} required={!optional} rows={3} /> : <input autoFocus={index === 0} name={name} type={kind || 'text'} step={['amount', 'score', 'price'].includes(name) ? 'any' : undefined} className={field} defaultValue={kind === 'file' || kind === 'password' ? undefined : initial} minLength={kind === 'password' ? 12 : undefined} required={!optional} onChange={event => { if (name === 'testNumber') setFormContext(current => ({ ...current, testNumber: event.target.value })) }} />}</Label>}</div>
     })}
     {generatedCodes && <section className="grid gap-3 border border-line p-3" aria-label="Generated student access codes">
       <p className="font-bold">Codes for {generatedCodes.length} students · {newCodesCount} newly generated</p>
