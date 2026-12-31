@@ -13,7 +13,7 @@ archive=$(mktemp "$base/.maboxfrench-XXXXXX.age")
 rm -f -- "$archive"
 cleanup() { rm -f -- "$config" "$archive"; }
 trap cleanup EXIT
-chmod 0600 "$config" "$archive"
+chmod 0600 "$config"
 python3 - "$config" <<'PY'
 import json, sys
 from pathlib import Path
