@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react'
 import { DateTimePicker } from './DateTimePicker'
 import { observeLocalization, setLanguage, tr, useLanguage } from './localization'
 import { assets as a, features, illustrations } from './home-art'
+import { updatePageMetadata } from './seo'
 import { Asset, Icon, Label, Layers, Notice, Page, contentWidth, field, levels, panel, primary, secondary } from './ui'
 type WebsiteItem = Record<string, unknown> & { _id?: string }
 type WebsiteSections = Record<string, WebsiteItem[]>
@@ -127,6 +128,7 @@ export function Shell() {
     if (examRoom) return
     return observeLocalization(language)
   }, [examRoom, language])
+  useEffect(() => { updatePageMetadata(pathname, language) }, [pathname, language])
   useEffect(() => {
     if (!session) {
       setAccountName('')
