@@ -1,5 +1,6 @@
+import { useLanguage } from '../localization'
 import { PaperGenerator } from './ExamAssistance'
-﻿import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../api'
 import { DateTimePicker } from '../DateTimePicker'
 import { Loading, Icon, Label, Notice, field, levels, primary, secondary } from '../ui'
@@ -122,29 +123,27 @@ const defaultStructured = (kind: string, value: unknown): unknown => {
 
 function useReferenceOptions(kind: ReferenceKind, criteria?: ReferenceCriteria) {
   const { data, error, loading } = useData<Dataset>(referenceEndpoints[kind])
-  const options = rowsOf(data ?? null)
+  const records = rowsOf(data ?? null)
+  const options = records
     .filter(item => kind === 'batch-reference' ? item.status !== 'archived' : kind === 'template-reference' ? item.status === 'active' : kind === 'paper-reference' ? item.status === 'published' : item.status === 'active')
     .filter(item => !criteria?.level || item.level === criteria.level || item.currentLevel === criteria.level)
     .filter(item => !criteria?.program || item.program === criteria.program || (kind === 'student-reference' && item.currentLevel === criteria.program))
-    .filter(item => criteria?.testNumber === undefined || item.testNumber === criteria.testNumber)
+    .filter(item => criteria?.testNumber === undefined || (kind === 'template-reference' ? recordsOf(item.tests).some(test => test.testNumber === criteria.testNumber) : item.testNumber === criteria.testNumber))
     .map(item => {
       const id = idOf(item)
+      if (kind === 'template-reference' || kind === 'paper-reference') return { value: id, label: '' }
       const name = [textOf(item.firstName), textOf(item.lastName)].filter(Boolean).join(' ')
       const label = kind === 'batch-reference'
         ? `${display(item.name)} · ${display(item.level)} · ${display(item.status)}`
-        : kind === 'template-reference'
-          ? `${display(item.program)} · Test ${display(item.testNumber)} · v${display(item.version)}`
-          : kind === 'paper-reference'
-            ? `${display(item.program)} · Test ${display(item.testNumber)} · ${display(item.subject)} · ${display(item.title)}`
-            : `${name || display(item.email)} · ${display(item.email)}${item.currentLevel ? ` · ${display(item.currentLevel)}` : ''}`
+        : `${name || display(item.email)} · ${display(item.email)}${item.currentLevel ? ` · ${display(item.currentLevel)}` : ''}`
       return { value: id, label }
     })
     .filter(option => option.value)
-  return { options, error, loading }
+  return { options, records, error, loading }
 }
 
 function ReferenceSelect({ kind, name, label, optional, initial, autoFocus, criteria }: { kind: ReferenceKind; name: string; label: string; optional?: boolean; initial: string; autoFocus?: boolean; criteria?: ReferenceCriteria }) {
-  const { options, error, loading } = useReferenceOptions(kind, criteria)
+  const { options, records, error, loading } = useReferenceOptions(kind, criteria)
   const [value, setValue] = useState(initial)
   const hasCriteria = Boolean(criteria?.level || criteria?.program || criteria?.testNumber !== undefined)
   const unavailableInitial = initial && !hasCriteria && !options.some(option => option.value === initial)
@@ -152,6 +151,10 @@ function ReferenceSelect({ kind, name, label, optional, initial, autoFocus, crit
   useEffect(() => {
     if (!loading && !error && hasCriteria && value && !valueAvailable) setValue('')
   }, [error, hasCriteria, loading, value, valueAvailable])
+  if (kind === 'template-reference') return <>
+    <input type="hidden" name={name} value={valueAvailable ? value : ''} />
+    <SessionPicker template {...{ records, options, loading, error, criteria }} selected={valueAvailable ? [value] : []} choose={setValue} />
+  </>
   return <div className="grid gap-1.5">
     <Label title={label}><select autoFocus={autoFocus} name={name} className={field} value={value} onChange={event => setValue(event.target.value)} required={!optional} disabled={loading || !!error}>
       {optional ? <option value="">No selection</option> : <option value="" disabled>{loading ? 'Loading options…' : 'Select an option'}</option>}
@@ -159,13 +162,66 @@ function ReferenceSelect({ kind, name, label, optional, initial, autoFocus, crit
       {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select></Label>
     <Notice error={error} />
-    {!loading && !error && !options.length && <p className="text-sm text-muted">{kind === 'template-reference' ? 'Create and activate a template for this program first.' : 'No matching records are available.'}</p>}
+    {!loading && !error && !options.length && <p className="text-sm text-muted">No matching records are available.</p>}
   </div>
+}
+
+function SessionPicker({ template = false, records, options, loading, error, criteria, selected, choose }: {
+  template?: boolean; records: Item[]; options: { value: string }[]; loading: boolean; error?: string
+  criteria?: ReferenceCriteria; selected: string[]; choose: (id: string) => void
+}) {
+  const fr = useLanguage() === 'fr'
+  const [query, search] = useState('')
+  const title = template ? (fr ? 'Modèles actifs' : 'Active templates') : (fr ? 'Sujets publiés' : 'Published question papers')
+  const placeholder = template ? (fr ? 'Rechercher un modèle' : 'Search templates') : (fr ? 'Rechercher un sujet' : 'Search papers')
+  const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  const available = new Set(options.map(o => o.value))
+  const rows = records.filter(r => r.status === (template ? 'active' : 'published')).map(r => {
+    const id = idOf(r)
+    const tests = recordsOf(r.tests)
+    const skills = [...new Set(tests.flatMap(t => recordsOf(t.subjects).map(s => textOf(s.code))))]
+    const heading = template ? textOf(r.program) + ' · v' + textOf(r.version) : textOf(r.title)
+    const detail = template ? [...tests.map(t => 'Test ' + textOf(t.testNumber)), ...skills].join(' · ')
+      : [r.program, 'Test ' + textOf(r.testNumber), r.subject, textOf(r.durationMinutes) + ' min'].join(' · ')
+    return { id, heading, detail, compatible: available.has(id), checked: selected.includes(id) }
+  }).filter(r => normalize(r.heading + ' ' + r.detail).includes(normalize(query.trim())))
+    .sort((a,b) => Number(b.compatible) - Number(a.compatible))
+  const scope = [criteria?.program, criteria?.testNumber && 'Test ' + criteria.testNumber].filter(Boolean).join(' · ')
+  return <section className="grid min-w-0 gap-3 border border-line bg-panel p-3" aria-label={title}>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h4 className="flex items-center gap-2 font-bold"><Icon name={template ? 'layout-grid-line' : 'file-list-3-line'} />{title}</h4>
+      <span className="text-sm text-muted" aria-live="polite">{selected.length} {fr ? 'sélectionné(s)' : 'selected'} · {available.size} {fr ? 'disponible(s)' : 'available'}</span>
+    </div>
+    <div className="relative">
+      <span className="absolute inset-y-0 left-3 flex items-center text-muted"><Icon name="search-line" /></span>
+      <input type="search" className={field + ' pl-10!'} aria-label={placeholder} placeholder={placeholder} value={query}
+        onChange={e => search(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }} />
+    </div>
+    {loading ? <Loading /> : error ? <Notice error={error} /> : <>
+      {!available.size && <div className="flex items-start gap-2 border-l-2 border-highlight bg-raised p-3 text-sm">
+        <Icon name="information-line" /><div><strong>{scope}</strong><p>{template
+          ? (fr ? 'Activez un modèle pour ce programme et ce test ou changez de sélection.' : 'Activate a template for this program and test, or change your selection.')
+          : (fr ? 'Publiez les sujets correspondants ou ajoutez-les plus tard.' : 'Publish matching papers or add them to this session later.')}</p></div>
+      </div>}
+      {query.trim() && !rows.length && <button type="button" className={secondary} onClick={() => search('')}>
+        <Icon name="close-line" />{fr ? 'Aucun résultat · Effacer la recherche' : 'No results · Clear search'}
+      </button>}
+      {!!rows.length && <div className="grid max-h-64 gap-2 overflow-y-auto">
+        {rows.map(row => <label key={row.id} className={'flex min-w-0 items-center gap-3 border p-3 text-sm ' +
+          (!row.compatible ? 'border-line text-muted' : row.checked ? 'cursor-pointer border-highlight bg-highlight/10' : 'cursor-pointer border-control-line bg-raised hover:border-highlight')}>
+          <input type={template ? 'radio' : 'checkbox'} name={template ? '_templateChoice' : undefined}
+            className="size-4 shrink-0 accent-[var(--color-highlight)]" disabled={!row.compatible} checked={row.checked} onChange={() => choose(row.id)} />
+          <span className="grid min-w-0 gap-1 break-words"><strong>{row.heading}</strong><span className="text-muted">{row.detail}</span></span>
+          {!row.compatible && <span className="ml-auto text-xs">{fr ? 'Autre programme ou test' : 'Different program or test'}</span>}
+        </label>)}
+      </div>}
+    </>}
+  </section>
 }
 
 function ReferenceListField({ kind, value, onChange, criteria }: { kind: 'paper-list' | 'student-list'; value: unknown; onChange: (value: unknown) => void; criteria?: ReferenceCriteria }) {
   const referenceKind = kind === 'paper-list' ? 'paper-reference' : 'student-reference'
-  const { options, error, loading } = useReferenceOptions(referenceKind, criteria)
+  const { options, records, error, loading } = useReferenceOptions(referenceKind, criteria)
   const selected = Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []
   useEffect(() => {
     if (loading || error) return
@@ -173,12 +229,14 @@ function ReferenceListField({ kind, value, onChange, criteria }: { kind: 'paper-
     const filtered = selected.filter(id => available.has(id))
     if (filtered.length !== selected.length) onChange(filtered)
   }, [error, loading, options, selected, onChange])
-  const label = kind === 'paper-list' ? 'Published question papers' : 'Active students'
+  if (kind === 'paper-list') return <SessionPicker {...{ records, options, loading, error, criteria, selected }}
+    choose={id => onChange(selected.includes(id) ? selected.filter(key => key !== id) : [...selected, id])} />
+  const label = 'Active students'
   return <fieldset className="grid gap-2">
     <legend className="text-sm">{label}</legend>
     {loading && <Loading>Loading options…</Loading>}
     <Notice error={error} />
-    {!loading && !error && !options.length && <p className="text-sm text-muted">{kind === 'paper-list' ? 'No published papers match this selection. Publish matching drafts in Question papers or add them to this session later.' : 'No matching records are available.'}</p>}
+    {!loading && !error && !options.length && <p className="text-sm text-muted">No matching records are available.</p>}
     <div className="grid max-h-56 gap-1 overflow-y-auto">
       {options.map(option => <label key={option.value} className="flex min-h-11 items-center gap-2 border border-control-line bg-raised px-3 text-sm">
         <input className="size-4 rounded-none accent-[var(--color-highlight)]" type="checkbox" checked={selected.includes(option.value)} disabled={loading || !!error} onChange={event => onChange(event.target.checked ? [...selected, option.value] : selected.filter(id => id !== option.value))} />
@@ -396,6 +454,7 @@ export function Editor({ action, path, item, close, done }: { action: Action; pa
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const creatingPaper = action === createActions.papers
+  const fr = useLanguage() === 'fr'
   const [generating, setGenerating] = useState(false)
   const hasRoleField = action.inputs?.some(param => param.name === 'role') ?? false
   const hasAudioResources = action.inputs?.some(param => param.kind === 'audio-resources') ?? false
@@ -417,7 +476,7 @@ export function Editor({ action, path, item, close, done }: { action: Action; pa
       const level = hasRoleField ? formContext.currentLevel : item?.requestedLevel
       return typeof level === 'string' && level ? { level } : undefined
     }
-    if (kind === 'template-reference' && formContext.program) return { program: formContext.program }
+    if (kind === 'template-reference' && formContext.program) return { program: formContext.program, testNumber: Number(formContext.testNumber) || undefined }
     if (kind === 'paper-reference' || kind === 'student-reference') {
       const program = kind === 'student-reference' ? textOf(item?.program) : formContext.program
       if (!program) return undefined
@@ -513,6 +572,7 @@ export function Editor({ action, path, item, close, done }: { action: Action; pa
           continue
         }
         const value = raw.get(param.name)
+        if (param.kind === 'template-reference' && !value) throw new Error(fr ? 'Sélectionnez un modèle actif pour ce programme et ce test.' : 'Select an active template for this program and test.')
         if (structuredKinds.has(param.kind ?? '')) {
           if (param.kind === 'audio-resources') continue
           const structuredValue = structured[param.name]
