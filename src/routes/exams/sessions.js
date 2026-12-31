@@ -55,24 +55,30 @@ router.post('/exam-sessions/:id/replace-papers-before-attempt', admin, async (re
   } catch (e) { next(e); }
 });
 router.post('/exam-sessions/:id/assign-students', admin, async (req, res, next) => { try { const { studentIds } = z.object({ studentIds: z.array(objectIdSchema).min(1) }).parse(req.body); const item = await ExamSession.findById(req.params.id); if (!item || item.status !== 'draft') throw new HttpError(409, 'SESSION_IMMUTABLE', 'Students may only be assigned to a draft session'); const students = await User.find({ _id: { $in: studentIds }, role: 'student', status: 'active' }).select('_id currentLevel'); if (students.length !== new Set(studentIds).size || students.some(student => student.currentLevel !== item.program)) throw new HttpError(422, 'INVALID_STUDENTS', 'All assigned students must be active students in the examination program'); item.students = students.map(student => student._id); await item.save(); await audit(req, 'exam_session.assign_students', 'exam_session', item.id, { count: students.length }); res.json({ success: true, data: { assigned: students.length } }); } catch (e) { next(e); } });
-router.post('/exam-sessions/:id/schedule', admin, async (req, res, next) => { try { const body = z.object({ timezone: z.string().min(1), accessOpensAt: z.coerce.date(), accessClosesAt: z.coerce.date(), totalDurationMinutes: z.number().int().positive(), breakMinutes: z.number().int().min(0).default(0) }).strict().parse(req.body); const item = await ExamSession.findById(req.params.id).populate('papers'); if (!item || item.status !== 'draft') throw new HttpError(409, 'SESSION_IMMUTABLE', 'Only a draft session can be scheduled'); Object.assign(item, body); const template = await TestTemplate.findById(item.template); const errors = validateSessionForSchedule(item, item.papers, template); if (errors.length) throw new HttpError(422, 'EXAM_CONFIGURATION_INVALID', 'Examination cannot be scheduled until configuration errors are fixed', errors); item.configurationSnapshot = { template: template.toObject(), papers: item.papers.map(paper => paper.toObject()), subjects: template.tests.find(test => test.testNumber === item.testNumber).subjects.map(subject => subject.code), totalDurationMinutes: item.totalDurationMinutes, breakMinutes: item.breakMinutes }; item.status = 'scheduled'; await item.save(); await audit(req, 'exam_session.schedule', 'exam_session', item.id, { accessOpensAt: item.accessOpensAt, accessClosesAt: item.accessClosesAt }); res.json({ success: true, data: item }); } catch (e) { next(e); } });
+const examTiming = z.strictObject({
+  timezone: z.string().trim().min(1),
+  accessOpensAt: z.string().min(1).pipe(z.coerce.date()),
+  totalDurationMinutes: z.number().int().positive(),
+  breakMinutes: z.number().int().min(0).default(0),
+  // Older clients may still send this field. Always overwrite it below.
+  accessClosesAt: z.unknown().optional()
+}).transform(body => ({
+  ...body,
+  accessClosesAt: new Date(body.accessOpensAt.getTime() + body.totalDurationMinutes * 60_000)
+})).refine(body => Number.isFinite(body.accessClosesAt.getTime()), 'Invalid exam duration');
+
+router.post('/exam-sessions/:id/schedule', admin, async (req, res, next) => { try { const body = examTiming.parse(req.body); const item = await ExamSession.findById(req.params.id).populate('papers'); if (!item || item.status !== 'draft') throw new HttpError(409, 'SESSION_IMMUTABLE', 'Only a draft session can be scheduled'); Object.assign(item, body); const template = await TestTemplate.findById(item.template); const errors = validateSessionForSchedule(item, item.papers, template); if (errors.length) throw new HttpError(422, 'EXAM_CONFIGURATION_INVALID', 'Examination cannot be scheduled until configuration errors are fixed', errors); item.configurationSnapshot = { template: template.toObject(), papers: item.papers.map(paper => paper.toObject()), subjects: template.tests.find(test => test.testNumber === item.testNumber).subjects.map(subject => subject.code), totalDurationMinutes: item.totalDurationMinutes, breakMinutes: item.breakMinutes }; item.status = 'scheduled'; await item.save(); await audit(req, 'exam_session.schedule', 'exam_session', item.id, { accessOpensAt: item.accessOpensAt, accessClosesAt: item.accessClosesAt }); res.json({ success: true, data: item }); } catch (e) { next(e); } });
 router.patch('/exam-sessions/:id/timing', admin, async (req, res, next) => {
   try {
-    const body = z.object({
-      timezone: z.string().min(1),
-      accessOpensAt: z.coerce.date(),
-      accessClosesAt: z.coerce.date(),
-      totalDurationMinutes: z.number().int().positive(),
-      breakMinutes: z.number().int().min(0).default(0)
-    }).strict().parse(req.body);
+    const body = examTiming.parse(req.body);
     const item = await ExamSession.findById(req.params.id).populate('papers');
     if (!item) throw new HttpError(404, 'NOT_FOUND', 'Examination session not found');
     const now = new Date();
     if (item.status !== 'scheduled' || !item.accessOpensAt || item.accessOpensAt <= now || await ExamAttempt.exists({ examSession: item._id })) {
       throw new HttpError(409, 'SESSION_TIMING_LOCKED', 'Exam timing can only be changed before the scheduled opening and before any attempt starts');
     }
-    if (body.accessOpensAt <= now || body.accessClosesAt <= body.accessOpensAt) {
-      throw new HttpError(422, 'INVALID_ACCESS_WINDOW', 'The new opening must be in the future and the closing must be later');
+    if (body.accessOpensAt <= now) {
+      throw new HttpError(422, 'INVALID_ACCESS_WINDOW', 'The new opening must be in the future');
     }
     Object.assign(item, body);
     const template = await TestTemplate.findById(item.template);

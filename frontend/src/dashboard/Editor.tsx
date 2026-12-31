@@ -18,6 +18,12 @@ const select = (name: string, options: string[], optional = false): Input => ({ 
 const services: Input = { name: 'services', kind: 'pricing-services' }
 const batchDescription: Input = { name: 'description', label: 'Batch description', kind: 'textarea', optional: true, allowEmpty: true, maxLength: 2000 }
 const identity = [input('firstName'), input('lastName'), input('email', 'email'), input('phone', 'tel', true)]
+const examTiming: Input[] = [
+  input('timezone'),
+  { name: 'accessOpensAt', label: 'Start date and time', kind: 'datetime-local' },
+  { name: 'totalDurationMinutes', label: 'Duration (minutes, including breaks)', kind: 'number' },
+  input('breakMinutes', 'number', true),
+]
 const program = select('program', levels)
 const subject = select('subject', ['GRAMMAIRE', 'EE', 'EO', 'CE', 'CO'])
 const socialIconOptions = ['facebook', 'instagram', 'youtube', 'whatsapp', 'x', 'linkedin', 'tiktok', 'discord', 'telegram', 'twitch', 'reddit', 'snapchat', 'pinterest', 'messenger', 'wechat', 'weibo', 'skype', 'line', 'mastodon', 'threads']
@@ -93,11 +99,11 @@ export function rowActions(section: string, item: Item, role: Role = 'admin'): A
       ...(item.status === 'draft' ? [
         patch('Edit exam session', [input('name'), input('timezone', 'text', true), { name: 'papers', kind: 'paper-list', optional: true }, { name: 'oralExam', label: 'Oral exam details', kind: 'oral-exam', optional: true }]),
         { label: 'Assign students', method: 'POST', suffix: '/assign-students', inputs: [{ name: 'studentIds', label: 'Students', kind: 'student-list' }] },
-        { label: 'Schedule exam', method: 'POST', suffix: '/schedule', inputs: [input('timezone'), input('accessOpensAt', 'datetime-local'), input('accessClosesAt', 'datetime-local'), input('totalDurationMinutes', 'number'), input('breakMinutes', 'number', true)] },
+        { label: 'Schedule exam', method: 'POST', suffix: '/schedule', inputs: examTiming },
         { label: 'Cancel session', method: 'POST', suffix: '/cancel', confirm: true },
       ] : []),
       ...(item.status === 'scheduled' && new Date(String(item.accessOpensAt ?? '')).getTime() > Date.now() ? [
-        patch('Change exam timing', [input('timezone'), input('accessOpensAt', 'datetime-local'), input('accessClosesAt', 'datetime-local'), input('totalDurationMinutes', 'number'), input('breakMinutes', 'number')], '/timing'),
+        patch('Change exam timing', examTiming, '/timing'),
       ] : []),
       { label: 'Generate Access Code', method: 'POST', suffix: '/access-codes/generate', accessCodes: true, disabled: ['A1', 'A2'].includes(String(item.program)) || ['draft', 'cancelled'].includes(String(item.status)) },
       ...(item.status === 'scheduled' ? [{ label: 'Cancel session', method: 'POST', suffix: '/cancel', confirm: true }] : [])

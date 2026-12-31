@@ -9,6 +9,7 @@ const french: Record<string, string> = {
   'Edit batch': 'Modifier le groupe', 'Change batch status': 'Modifier le statut du groupe',
   'Published': 'Publié', 'Draft': 'Brouillon',
   'Batch description': 'Description du groupe', 'Current course': 'Cours actuel',
+  'Start date and time': 'Date et heure de début', 'Duration (minutes, including breaks)': 'Durée (minutes, pauses comprises)',
   'Every new word brings you closer to your first conversation.': 'Chaque nouveau mot vous rapproche de votre première conversation.',
   'Manage services': 'Gérer les services', 'Services': 'Services',
   'Add service': 'Ajouter un service', 'Remove service': 'Supprimer le service',

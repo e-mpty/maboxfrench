@@ -54,6 +54,7 @@ const operations = [
   ['post','/exam-sessions','Examinations','Create session',true,true,'admin'], ['get','/exam-sessions','Examinations','List sessions',true,false,'admin'],
   ['get','/exam-sessions/{id}','Examinations','Get session (assigned student receives no answer keys)',true,false,'admin,student'],
   ['patch','/exam-sessions/{id}','Examinations','Update draft session',true,true,'admin'], ['post','/exam-sessions/{id}/assign-students','Examinations','Assign active students',true,true,'admin'],
+  ['patch','/exam-sessions/{id}/timing','Examinations','Change exam start and duration',true,true,'admin'],
   ['post','/exam-sessions/{id}/schedule','Examinations','Validate and schedule session',true,true,'admin'], ['post','/exam-sessions/{id}/cancel','Examinations','Cancel session before attempts exist',true,true,'admin'],
   ['get','/exam-sessions/{id}/attempts','Examinations','List session attempts',true,false,'admin'],
   ['post','/exam-sessions/{id}/access-codes/generate','Examinations','Generate and retrieve assigned students codes for administrator distribution',true,true,'admin'],
@@ -91,7 +92,7 @@ const requestSchemas = {
   '/users': 'CreateUserRequest', '/admission-requests': 'AdmissionRequestInput', '/admission-requests/{id}/status': 'AdmissionReviewRequest', '/batches': 'CreateBatchRequest', '/enrollments': 'CreateEnrollmentRequest',
   '/batches/{id}': 'UpdateBatchRequest', '/financial-records': 'FinancialRecordInput', '/financial-records/{id}': 'UpdateFinancialRecordRequest',
   '/test-templates': 'TestTemplateInput', '/question-papers': 'QuestionPaperInput', '/exam-sessions': 'CreateExamSessionRequest', '/exam-sessions/{id}': 'UpdateExamSessionRequest',
-  '/exam-sessions/{id}/assign-students': 'AssignStudentsRequest', '/exam-sessions/{id}/schedule': 'ScheduleExamRequest', '/exam-sessions/{sessionId}/enter': 'EnterExamRequest',
+  '/exam-sessions/{id}/assign-students': 'AssignStudentsRequest', '/exam-sessions/{id}/schedule': 'ScheduleExamRequest', '/exam-sessions/{id}/timing': 'ScheduleExamRequest', '/exam-sessions/{sessionId}/enter': 'EnterExamRequest',
   '/exam-attempts/{attemptId}/answers': 'SaveAnswerRequest', '/admin/exam-attempts/{attemptId}/grade': 'ManualGradeRequest'
 };
 const paths = {};
@@ -166,7 +167,7 @@ export const openapi = {
     CreateExamSessionRequest: { type: 'object', required: ['name', 'program', 'testNumber', 'template'], properties: { name: { type: 'string' }, program: { enum: ['A1', 'A2', 'B1', 'B2', 'TCF Canada', 'TEF Canada'] }, testNumber: { enum: [1, 2] }, template: { $ref: '#/components/schemas/ObjectId' }, papers: { type: 'array', items: { $ref: '#/components/schemas/ObjectId' } }, oralExam: { type: 'object', properties: { meetingLink: { type: 'string', format: 'uri' }, scheduledAt: { type: 'string', format: 'date-time' }, totalDurationMinutes: { type: 'integer' } } } } },
     UpdateExamSessionRequest: { type: 'object', properties: { name: { type: 'string' }, papers: { type: 'array', items: { $ref: '#/components/schemas/ObjectId' } }, timezone: { type: 'string' }, oralExam: { type: 'object', additionalProperties: true } }, additionalProperties: false },
     AssignStudentsRequest: { type: 'object', required: ['studentIds'], properties: { studentIds: { type: 'array', items: { $ref: '#/components/schemas/ObjectId' }, minItems: 1 } } },
-    ScheduleExamRequest: { type: 'object', required: ['timezone', 'accessOpensAt', 'accessClosesAt', 'totalDurationMinutes'], properties: { timezone: { type: 'string' }, accessOpensAt: { type: 'string', format: 'date-time' }, accessClosesAt: { type: 'string', format: 'date-time' }, totalDurationMinutes: { type: 'integer', minimum: 1, description: 'Includes configured breaks and must cover all subject durations.' }, breakMinutes: { type: 'integer', minimum: 0 } } },
+    ScheduleExamRequest: { type: 'object', required: ['timezone', 'accessOpensAt', 'totalDurationMinutes'], properties: { timezone: { type: 'string' }, accessOpensAt: { type: 'string', format: 'date-time' }, totalDurationMinutes: { type: 'integer', minimum: 1, description: 'Includes breaks. The server adds this many minutes to the start to calculate the end.' }, breakMinutes: { type: 'integer', minimum: 0 } } },
     EnterExamRequest: { type: 'object', required: ['code'], properties: { code: { type: 'string', minLength: 16 } } },
     SaveAnswerRequest: { type: 'object', required: ['subjectCode', 'questionId', 'response'], properties: { subjectCode: { enum: ['GRAMMAIRE', 'EE', 'EO', 'CE', 'CO'] }, questionId: { type: 'string' }, response: {} } },
     PaperPreview: { type: 'object', additionalProperties: false, required: ['program','subject','testNumber'], properties: {

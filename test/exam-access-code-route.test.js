@@ -32,7 +32,7 @@ vi.mock('../src/services/exam-service.js', async importOriginal => {
 const { examsRouter } = await import('../src/routes/exams.js');
 const { errorHandler } = await import('../src/middleware/error-handler.js');
 const { AuditLog } = await import('../src/models/audit-log.js');
-const { ExamAccessCode, ExamAttempt, ExamSession } = await import('../src/models/exam.js');
+const { ExamAccessCode, ExamAttempt, ExamSession, TestTemplate } = await import('../src/models/exam.js');
 const app = express();
 app.use(express.json());
 app.use('/api/v1', examsRouter);
@@ -44,6 +44,27 @@ describe('administrator-managed examination access codes', () => {
     authState.role = 'student';
   });
   afterEach(() => vi.restoreAllMocks());
+
+  it('derives the end on scheduling and edits, counting breaks only once', async () => {
+    authState.role = 'admin';
+    const path = '/api/v1/exam-sessions/bbbbbbbbbbbbbbbbbbbbbbbb';
+    const paper = { subject: 'GRAMMAIRE', status: 'published', durationMinutes: 60,
+      exercises: [{ content: 'Test', questions: [] }], toObject: () => ({}) };
+    const session = { status: 'draft', program: 'A1', students: ['student'], testNumber: 1,
+      papers: [paper], save: vi.fn() };
+    vi.spyOn(ExamSession, 'findById').mockReturnValue({ populate: async () => session });
+    vi.spyOn(ExamAttempt, 'exists').mockResolvedValue(null);
+    vi.spyOn(TestTemplate, 'findById').mockResolvedValue({ tests: [{ testNumber: 1, maximumScore: 100,
+      subjects: [{ code: 'GRAMMAIRE', maximumScore: 100 }] }], toObject: () => ({}) });
+    vi.spyOn(AuditLog, 'create').mockResolvedValue({});
+    const timing = { timezone: 'UTC', accessOpensAt: '2099-01-01T23:30:00Z', totalDurationMinutes: 70, breakMinutes: 10 };
+    await request(app).post(path + '/schedule').send({ ...timing, totalDurationMinutes: 0 }).expect(422);
+    await request(app).post(path + '/schedule').send(timing).expect(200);
+    expect(session.accessClosesAt.toISOString()).toBe('2099-01-02T00:40:00.000Z');
+    await request(app).patch(path + '/timing').send({ ...timing, totalDurationMinutes: 90,
+      accessClosesAt: '2099-01-05T00:00:00Z' }).expect(200);
+    expect(session.accessClosesAt.toISOString()).toBe('2099-01-02T01:00:00.000Z');
+  });
 
   it('lets an admin generate codes before the scheduled opening and see assigned student codes', async () => {
     authState.role = 'admin';
