@@ -5,7 +5,7 @@ import { api, apiUrl } from './api'
 import { useLanguage } from './localization'
 import { useSession } from './Account'
 import { display, human, useData } from './Dashboard'
-import { Asset, Icon, Label, Layers, Notice, Page, contentWidth, field, panel, primary, secondary } from './ui'
+import { Loading, Asset, Icon, Label, Layers, Notice, Page, contentWidth, field, panel, primary, secondary } from './ui'
 
 type Session = { _id: string; name: string; program: string; testNumber: number; status: string; studentOutcome?: 'in_progress' | 'completed' | 'missed'; studentAttemptId?: string; accessOpensAt?: string; accessClosesAt?: string; oralExam?: { meetingLink?: string; scheduledAt?: string; totalDurationMinutes?: number; tasks?: { instructions: string; durationMinutes: number }[] } }
 type Answer = string | string[]
@@ -97,7 +97,7 @@ function PrintPapers({ program }: { program: string }) {
   const { data, error, loading } = useData<Paper[]>(`/question-papers?program=${encodeURIComponent(program)}`)
   return <div className="grid gap-4">
     <Notice error={error} />
-    {loading ? <p>Chargement des sujets…</p> : !error && !data?.length ? <p className="text-muted">Aucun sujet n’est disponible pendant la période d’examen actuelle.</p> : data?.map(paper => <details key={paper._id} className={`${panel} p-4`}><summary className="min-h-11 cursor-pointer py-2">{paper.title} · {paper.durationMinutes} min</summary><p className="whitespace-pre-wrap text-muted">{paper.instructions}</p><AudioPlayers resources={paper.resources} />{paper.exercises.map(exercise => <article key={exercise._id} className="space-y-2 pt-4"><h3>{exercise.title || exercise.name || `Exercice ${exercise.exerciseNumber}`}</h3><p className="whitespace-pre-wrap">{exercise.content}</p><p className="whitespace-pre-wrap text-muted">{exercise.instructions}</p>{exercise.questions.map(question => <div key={questionIdOf(question._id)}><p>{question.questionNumber}. {question.prompt}</p>{question.options?.map(option => <p key={option.optionId} className="pl-4 text-muted">{option.text}</p>)}</div>)}</article>)}<button className={`${secondary} mt-3 print:hidden`} onClick={() => window.print()}>Imprimer le sujet</button></details>)}
+    {loading ? <Loading>Chargement des sujets…</Loading> : !error && !data?.length ? <p className="text-muted">Aucun sujet n’est disponible pendant la période d’examen actuelle.</p> : data?.map(paper => <details key={paper._id} className={`${panel} p-4`}><summary className="min-h-11 cursor-pointer py-2">{paper.title} · {paper.durationMinutes} min</summary><p className="whitespace-pre-wrap text-muted">{paper.instructions}</p><AudioPlayers resources={paper.resources} />{paper.exercises.map(exercise => <article key={exercise._id} className="space-y-2 pt-4"><h3>{exercise.title || exercise.name || `Exercice ${exercise.exerciseNumber}`}</h3><p className="whitespace-pre-wrap">{exercise.content}</p><p className="whitespace-pre-wrap text-muted">{exercise.instructions}</p>{exercise.questions.map(question => <div key={questionIdOf(question._id)}><p>{question.questionNumber}. {question.prompt}</p>{question.options?.map(option => <p key={option.optionId} className="pl-4 text-muted">{option.text}</p>)}</div>)}</article>)}<button className={`${secondary} mt-3 print:hidden`} onClick={() => window.print()}>Imprimer le sujet</button></details>)}
   </div>
 }
 export function AccessRoom() {
@@ -122,7 +122,7 @@ export function AccessRoom() {
   const pageTitle = closed ? data?.studentOutcome === 'in_progress' ? 'Épreuve en cours' : data?.studentOutcome === 'completed' ? 'Épreuve terminée' : 'Épreuve manquée' : downloadable ? 'Sujets d’examen' : 'Code d’accès à l’examen'
   const pageIntro = closed ? 'La période d’accès à l’examen est terminée.' : downloadable ? 'Ouvrez les sujets qui vous ont été attribués pendant la période d’examen.' : 'Saisissez le code d’accès fourni par votre examinateur pour accéder à vos examens.'
   return <Page centered title={pageTitle} intro={pageIntro}>
-    <div data-node-id="8108:546" className="grid gap-5"><Notice error={error || issue} />{loading && <p role="status" className="text-center text-muted">Chargement des détails de l’examen…</p>}
+    <div data-node-id="8108:546" className="grid gap-5"><Notice error={error || issue} />{loading && <Loading>Chargement des détails de l’examen…</Loading>}
       {data && <><fieldset className="grid min-w-0 gap-2 border border-line px-5 pb-5"><legend className="px-2 font-heading font-bold">Instructions</legend><h2>{data.name}</h2><p className="text-muted">{data.program} · Test {data.testNumber} · {human(data.status)}</p><p className="text-muted">Opens: {display(data.accessOpensAt)} · Closes: {display(data.accessClosesAt)}</p></fieldset>
         {closed ? <motion.section role="status" aria-live="polite" initial={reduced ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.32, ease: 'easeOut' }} className={`${panel} mx-auto grid w-full max-w-xl justify-items-center gap-2 border-highlight p-5 text-center`}>
           <Icon name={data.studentOutcome === 'completed' ? 'checkbox-circle-line' : 'time-line'} />
@@ -146,7 +146,7 @@ export function Speaking() {
   const oral = data?.oralExam
   const meet = oral?.meetingLink?.startsWith('https://meet.google.com/') ? oral.meetingLink : undefined
   return <Page centered title="Examen d’expression orale" intro="Préparez-vous à l’épreuve orale">
-    <div className="grid gap-5"><Notice error={error} />{loading && <p role="status">Chargement de l’épreuve orale…</p>}
+    <div className="grid gap-5"><Notice error={error} />{loading && <Loading>Chargement de l’épreuve orale…</Loading>}
     {oral ? <><fieldset className="grid min-w-0 gap-3 border border-line px-5 pb-5"><legend className="px-2 font-bold">Sujet</legend>
       {oral.tasks?.map((task, i) => <div key={i}><h2>Entretien · {i + 1}</h2><p className="mt-1 whitespace-pre-wrap text-muted">{task.instructions} · {task.durationMinutes} min</p></div>)}
     </fieldset>
@@ -178,7 +178,7 @@ export function Lobby() {
   const open = data?.status === 'in_progress' && !expired
   const lobbySubjects: Subject[] = [...(data?.subjects ?? []), ...(data?.oralExam ? [{ code: 'EO', status: 'scheduled' }] : [])]
   return <Page centered title="SALLE D’EXAMEN" intro="Choisissez une épreuve à commencer ou à reprendre. Une épreuve envoyée ne peut pas être rouverte.">
-    <section data-node-id="8108:663" className="grid gap-4"><Notice error={error || issue} />{loading && <p role="status" className="text-center">Chargement de la tentative d’examen…</p>}{data && <>
+    <section data-node-id="8108:663" className="grid gap-4"><Notice error={error || issue} />{loading && <Loading>Chargement de la tentative d’examen…</Loading>}{data && <>
       {submission?.submittedSubject && <motion.div role="status" aria-live="polite" initial={reduced ? false : { opacity: 0, y: -10, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: .32, ease: 'easeOut' }} className={`${panel} flex items-center gap-3 border-highlight p-4`}>
         <Icon name="checkbox-circle-line" /><div><p className="font-bold">{subjectLabels[submission.submittedSubject] ?? submission.submittedSubject} : épreuve envoyée</p><p className="text-sm text-muted">{submission.automatic ? 'Le temps imparti est écoulé ; vos réponses enregistrées ont été envoyées automatiquement.' : 'Vos réponses ont été envoyées. Les questions sans réponse ont été laissées en blanc.'}</p></div>
       </motion.div>}

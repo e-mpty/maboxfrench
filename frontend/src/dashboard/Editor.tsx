@@ -1,18 +1,19 @@
 ﻿import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../api'
 import { DateTimePicker } from '../DateTimePicker'
-import { Icon, Label, Notice, field, levels, primary, secondary } from '../ui'
+import { Loading, Icon, Label, Notice, field, levels, primary, secondary } from '../ui'
 import { display, human, idOf, isItem, rowsOf, titleOf, useData, type Dataset, type Item } from './shared'
 import type { Role } from '../api'
 
 type AccessCodeEntry = { student: { firstName?: string; lastName?: string; email?: string } | null; code: string; status: string; generatedAt: string }
 type AccessCodeGeneration = { generated: number; items: AccessCodeEntry[] }
-export type Input = { name: string; label?: string; kind?: string; options?: string[]; optional?: boolean; nullable?: boolean }
+export type Input = { name: string; label?: string; kind?: string; options?: string[]; optional?: boolean; nullable?: boolean; maxLength?: number; allowEmpty?: boolean }
 export type Action = { label: string; inputs?: Input[]; method: string; endpoint?: string; suffix?: string; payload?: Item; confirm?: boolean; file?: boolean; accessCodes?: boolean; disabled?: boolean }
 type ReferenceCriteria = { level?: string; program?: string; testNumber?: number }
 const input = (name: string, kind?: string, optional?: boolean, nullable = false): Input => ({ name, kind, optional, nullable })
 const select = (name: string, options: string[], optional = false): Input => ({ name, options, optional })
 const services: Input = { name: 'services', kind: 'pricing-services' }
+const batchDescription: Input = { name: 'description', label: 'Batch description', kind: 'textarea', optional: true, allowEmpty: true, maxLength: 2000 }
 const identity = [input('firstName'), input('lastName'), input('email', 'email'), input('phone', 'tel', true)]
 const program = select('program', levels)
 const subject = select('subject', ['GRAMMAIRE', 'EE', 'EO', 'CE', 'CO'])
@@ -37,7 +38,7 @@ export const createActions: Record<string, Action> = {
   students: { label: 'Create student', method: 'POST', payload: { role: 'student' }, inputs: [...identity, { name: 'password', label: 'Temporary password (12+ characters)', kind: 'password' }, { name: 'currentLevel', label: 'Current level', options: levels, optional: true }, input('currentBatch', 'batch-reference', true)] },
   teachers: { label: 'Create teacher', method: 'POST', payload: { role: 'teacher' }, inputs: [...identity, { name: 'password', label: 'Temporary password (12+ characters)', kind: 'password' }] },
   admins: { label: 'Create admin', method: 'POST', payload: { role: 'admin' }, inputs: [...identity, { name: 'password', label: 'Temporary password (12+ characters)', kind: 'password' }] },
-  batches: { label: 'Create batch', method: 'POST', inputs: [input('name'), select('level', levels), input('timezone'), input('startDate', 'date'), input('endDate', 'date'), input('teacher', 'teacher-reference', true)] },
+  batches: { label: 'Create batch', method: 'POST', inputs: [input('name'), batchDescription, select('level', levels), input('timezone'), input('startDate', 'date'), input('endDate', 'date'), input('teacher', 'teacher-reference', true)] },
   enrollments: { label: 'Enroll student', method: 'POST', inputs: [input('student', 'student-reference'), input('batch', 'batch-reference'), input('startDate', 'date'), input('endDate', 'date', true)] },
   syllabus: { label: 'Create syllabus', method: 'POST', inputs: [select('level', levels), input('title'), input('description', 'textarea', true), { name: 'modules', label: 'Modules', kind: 'modules', optional: true }] },
   resources: { label: 'Upload resource', method: 'POST', file: true, inputs: [input('title'), input('description', 'textarea', true), select('type', ['document', 'practical', 'audio', 'video', 'other']), { name: 'levels', label: 'Available levels (none means all levels)', kind: 'levels', optional: true }, select('visibility', ['students_and_teachers', 'students', 'teachers']), input('file', 'file')] },
@@ -52,17 +53,18 @@ const archive: Action = { label: 'Archive', method: 'DELETE', confirm: true }
 export function rowActions(section: string, item: Item, role: Role = 'admin'): Action[] {
   if (section.startsWith('website-')) {
     const create = createActions[section]
+    const remove = { ...archive, label: 'Delete' }
     if (section === 'website-pricing') return [
       patch('Manage services', [services]),
       { ...create, label: 'Edit', method: 'PATCH' },
-      archive,
+      remove,
     ]
     if (section === 'website-videos') return [
       { ...create, label: 'Edit', method: 'PATCH' },
       patch('Choose homepage destination', [{ ...select('homepageSlot', ['none', 'tcf_speaking', 'student_view', 'teacher_view']), label: 'Homepage destination' }]),
-      archive,
+      remove,
     ]
-    return [{ ...create, label: 'Edit', method: 'PATCH' }, archive]
+    return [{ ...create, label: 'Edit', method: 'PATCH' }, remove]
   }
   switch (section) {
     case 'admissions': return [
@@ -78,7 +80,7 @@ export function rowActions(section: string, item: Item, role: Role = 'admin'): A
         inputs: createActions.enrollments.inputs?.filter(field => field.name !== 'student'),
       }] : []),
       patch('Edit contact information', identity), patch('Change account status', [select('status', ['active', 'inactive', 'suspended'])], '/status'), { ...patch('Set temporary password', [input('password', 'password')], '/reset-password'), method: 'POST' }, { label: 'Archive account', method: 'PATCH', suffix: '/archive', confirm: true }]
-    case 'batches': return [patch('Edit batch', [input('name'), input('timezone'), input('startDate', 'date'), input('endDate', 'date'), input('teacher', 'teacher-reference', true, true)]), patch('Change batch status', [select('status', ['planned', 'active', 'completed', 'archived'])], '/status')]
+    case 'batches': return [patch('Edit batch', [input('name'), batchDescription, input('timezone'), input('startDate', 'date'), input('endDate', 'date'), input('teacher', 'teacher-reference', true, true)]), patch('Change batch status', [select('status', ['planned', 'active', 'completed', 'archived'])], '/status')]
     case 'enrollments': return [patch('Change enrollment dates', [input('startDate', 'date'), input('endDate', 'date', true)]), patch('Change enrollment status', [select('status', ['active', 'completed', 'withdrawn'])], '/status')]
     case 'syllabus': return [patch('Edit syllabus', [input('title'), input('description', 'textarea', true), { name: 'modules', label: 'Modules', kind: 'modules', optional: true }]), change('Publish syllabus', 'published'), archive]
     case 'resources': return [patch('Edit resource', [input('title'), input('description', 'textarea', true), select('type', ['document', 'practical', 'audio', 'video', 'other']), { name: 'levels', label: 'Available levels (none means all levels)', kind: 'levels', optional: true }, select('visibility', ['students_and_teachers', 'students', 'teachers'])]), archive]
@@ -173,7 +175,7 @@ function ReferenceListField({ kind, value, onChange, criteria }: { kind: 'paper-
   const label = kind === 'paper-list' ? 'Published question papers' : 'Active students'
   return <fieldset className="grid gap-2">
     <legend className="text-sm">{label}</legend>
-    {loading && <p role="status" className="text-sm text-muted">Loading options…</p>}
+    {loading && <Loading>Loading options…</Loading>}
     <Notice error={error} />
     {!loading && !error && !options.length && <p className="text-sm text-muted">No matching records are available.</p>}
     <div className="grid max-h-56 gap-1 overflow-y-auto">
@@ -504,7 +506,8 @@ export function Editor({ action, path, item, close, done }: { action: Action; pa
           continue
         }
         if (value === '' || value === null) {
-          if (param.nullable && value === '') data[param.name] = null
+          if (param.allowEmpty && value === '') data[param.name] = ''
+          else if (param.nullable && value === '') data[param.name] = null
           continue
         }
         data[param.name] = param.kind === 'number' ? Number(value) : param.kind === 'datetime-local' ? new Date(String(value)).toISOString() : value
@@ -545,9 +548,9 @@ export function Editor({ action, path, item, close, done }: { action: Action; pa
     ? action.accessCodes ? 'Generating…' : 'Saving…'
     : action.accessCodes ? generatedCodes ? 'Refresh codes' : 'Generate codes'
       : action.confirm ? 'Confirm' : 'Save'
-  return <form onSubmit={submit} className="my-3 grid min-w-0 gap-3 border border-highlight bg-canvas p-3 sm:p-4">
+  return <form onSubmit={submit} className="content-arrive my-3 grid min-w-0 gap-3 border border-highlight bg-canvas p-3 sm:p-4">
     <h3 className="text-lg">{action.label}</h3>{action.confirm && <p className="text-muted">Confirm this change to the record.</p>}
-    {action.inputs?.map(({ name, label, kind, options, optional }, index) => {
+    {action.inputs?.map(({ name, label, kind, options, optional, maxLength }, index) => {
       if (hasRoleField && formContext.role !== 'student' && ['currentLevel', 'currentBatch'].includes(name)) return null
       if (kind === 'pricing-services') return <PricingServices key={name} item={item} />
       const value = item?.[name]
@@ -556,7 +559,7 @@ export function Editor({ action, path, item, close, done }: { action: Action; pa
       const initial = dateValue ?? (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean' ? String(value) : '')
       const fieldKind = kind ?? ''
       const referenceKind = isReferenceKind(fieldKind) ? fieldKind : undefined
-      return <div key={name} className="grid gap-1.5">{label && structuredKinds.has(fieldKind) ? <span className="text-sm">{label}</span> : null}{structuredKinds.has(fieldKind) ? <StructuredField kind={fieldKind} value={structured[name]} onChange={next => setStructured(current => ({ ...current, [name]: next }))} criteria={fieldKind === 'paper-list' || fieldKind === 'student-list' ? referenceCriteria(name, fieldKind === 'paper-list' ? 'paper-reference' : 'student-reference') : undefined} /> : referenceKind ? <ReferenceSelect kind={referenceKind} name={name} label={label ?? human(name)} optional={optional} initial={initial} autoFocus={index === 0} criteria={referenceCriteria(name, referenceKind)} /> : <Label title={label ?? human(name)}>{options ? <select autoFocus={index === 0} name={name} className={field} defaultValue={options.includes(initial) ? initial : optional ? '' : options[0]} required={!optional} onChange={event => { if (['role', 'currentLevel', 'program'].includes(name)) setFormContext(current => ({ ...current, [name]: event.target.value })) }}>{optional && <option value="">No selection</option>}{options.map(option => <option key={option} value={option}>{option}</option>)}</select> : kind === 'textarea' ? <textarea autoFocus={index === 0} name={name} className={field} defaultValue={initial} required={!optional} rows={3} /> : <input autoFocus={index === 0} name={name} type={kind || 'text'} step={['amount', 'score', 'price'].includes(name) ? 'any' : undefined} className={field} defaultValue={kind === 'file' || kind === 'password' ? undefined : initial} minLength={kind === 'password' ? 12 : undefined} required={!optional} onChange={event => { if (name === 'testNumber') setFormContext(current => ({ ...current, testNumber: event.target.value })) }} />}</Label>}</div>
+      return <div key={name} className="grid gap-1.5">{label && structuredKinds.has(fieldKind) ? <span className="text-sm">{label}</span> : null}{structuredKinds.has(fieldKind) ? <StructuredField kind={fieldKind} value={structured[name]} onChange={next => setStructured(current => ({ ...current, [name]: next }))} criteria={fieldKind === 'paper-list' || fieldKind === 'student-list' ? referenceCriteria(name, fieldKind === 'paper-list' ? 'paper-reference' : 'student-reference') : undefined} /> : referenceKind ? <ReferenceSelect kind={referenceKind} name={name} label={label ?? human(name)} optional={optional} initial={initial} autoFocus={index === 0} criteria={referenceCriteria(name, referenceKind)} /> : <Label title={label ?? human(name)}>{options ? <select autoFocus={index === 0} name={name} className={field} defaultValue={options.includes(initial) ? initial : optional ? '' : options[0]} required={!optional} onChange={event => { if (['role', 'currentLevel', 'program'].includes(name)) setFormContext(current => ({ ...current, [name]: event.target.value })) }}>{optional && <option value="">No selection</option>}{options.map(option => <option key={option} value={option}>{option}</option>)}</select> : kind === 'textarea' ? <textarea autoFocus={index === 0} name={name} className={field} defaultValue={initial} required={!optional} maxLength={maxLength} rows={3} /> : <input autoFocus={index === 0} name={name} type={kind || 'text'} step={['amount', 'score', 'price'].includes(name) ? 'any' : undefined} className={field} defaultValue={kind === 'file' || kind === 'password' ? undefined : initial} minLength={kind === 'password' ? 12 : undefined} required={!optional} onChange={event => { if (name === 'testNumber') setFormContext(current => ({ ...current, testNumber: event.target.value })) }} />}</Label>}</div>
     })}
     {generatedCodes && <section className="grid gap-3 border border-line p-3" aria-label="Generated student access codes">
       <p className="font-bold">Codes for {generatedCodes.length} students · {newCodesCount} newly generated</p>

@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 const { Schema, model } = mongoose;
 const level = ['A1', 'A2', 'B1', 'B2', 'TCF Canada', 'TEF Canada'];
 const batchSchema = new Schema({
+  description: { type: String, trim: true, maxlength: 2000 },
   name: { type: String, required: true, trim: true, maxlength: 120 },
   level: { type: String, enum: level, required: true },
   timezone: { type: String, required: true },

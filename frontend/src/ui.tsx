@@ -20,6 +20,12 @@ export function Layers({ layers }: { layers: ReadonlyArray<readonly string[]> })
 export function Label({ children, title }: { title: string; children: ReactNode }) {
   return <label className="grid min-w-0 gap-1.5 text-sm"><span className="wrap-anywhere">{title}</span>{children}</label>
 }
+export function Loading({ children = 'Loading…' }: { children?: ReactNode }) {
+  return <div role="status" className="flex min-h-16 items-center justify-center gap-3 py-3 text-sm text-muted">
+    <span aria-hidden="true" className="loading loading-infinity loading-lg text-highlight motion-reduce:hidden" />
+    <span>{children}</span>
+  </div>
+}
 export function Notice({ error, success }: { error?: string; success?: string }) {
   return <>{error && <p role="alert" className="min-w-0 wrap-anywhere border-l-2 border-[#ee6c75] bg-raised px-3 py-2 text-sm">{error}</p>}{success && <p role="status" className="min-w-0 wrap-anywhere border-l-2 border-highlight bg-raised px-3 py-2 text-sm">{success}</p>}</>
 }

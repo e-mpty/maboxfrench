@@ -2,7 +2,7 @@
 import { Link, useParams } from 'react-router-dom'
 import { motion, useReducedMotion } from 'motion/react'
 import { api, apiUrl } from '../api'
-import { Asset, Icon, Notice, Page, field, panel, primary, secondary } from '../ui'
+import { Loading, Asset, Icon, Notice, Page, field, panel, primary, secondary } from '../ui'
 import { display, human, idOf, isItem, rowsOf, titleOf, useData, type Dataset, type Item } from './shared'
 export function Download({ id, featured = false }: { id: string; featured?: boolean }) {
   const [error, setError] = useState('')
@@ -74,6 +74,8 @@ export function StudentLibrary() {
   const errors = [profile.error, syllabus.error, resources.error].filter((value): value is string => Boolean(value))
   const loading = profile.loading || syllabus.loading || resources.loading
 
+  if (loading) return <Loading />
+
   function fileDetails(resource: Item) {
     const file = isItem(resource.file) ? resource.file : {}
     const size = typeof file.size === 'number' && file.size > 0
@@ -106,7 +108,7 @@ export function StudentLibrary() {
             className="border-l-2 border-transparent py-1.5 text-sm leading-6 transition-colors hover:border-accent hover:pl-2"
             title={typeof module.description === 'string' ? module.description : undefined}
           >{display(module.title)}</motion.li>)}
-        </ul> : !loading && <p className="mt-4 text-sm text-muted">Your syllabus will appear here when it is published.</p>}
+        </ul> : !errors.length && <p className="mt-4 text-sm text-muted">Your syllabus will appear here when it is published.</p>}
       </motion.section>
       <section className="grid min-h-[419px] min-w-0 content-start gap-2 border border-line p-2.5" aria-label="Learning resources">
         {resourceItems.length ? resourceItems.map((resource, index) => {
@@ -129,10 +131,9 @@ export function StudentLibrary() {
             </div>
             <Download id={idOf(resource)} featured />
           </motion.article>
-        }) : !loading && <p className="text-sm text-muted">Resources for your level will appear here when they are available.</p>}
+        }) : !errors.length && <p className="text-sm text-muted">Resources for your level will appear here when they are available.</p>}
       </section>
     </div>
-    {loading && <p role="status" className="px-4 pb-3 text-sm text-muted">Loading your learning library…</p>}
     {errors.length > 0 && <div className="grid gap-2 px-4 pb-3"><Notice error={errors[0]} /><button className={`${secondary} justify-self-start`} onClick={() => setRevision(value => value + 1)}>Try again</button></div>}
   </section>
 }
@@ -166,7 +167,7 @@ export function StudentOverview() {
   const { data, error, loading } = useData<Item>('/student/dashboard', revision)
   const profile = isItem(data?.profile) ? data.profile : {}
   const enrollment = isItem(data?.enrollment) ? data.enrollment : null
-  const batch = enrollment && isItem(enrollment.batch) ? enrollment.batch : null
+  const batch = enrollment && isItem(enrollment.batch) ? enrollment.batch : isItem(profile.currentBatch) ? profile.currentBatch : null
   const financialSummary = isItem(data?.financialSummary) ? data.financialSummary : null
   const spending = financialSummary && isItem(financialSummary.studentSpendingByCurrency)
     ? Object.entries(financialSummary.studentSpendingByCurrency).find(([, amount]) => typeof amount === 'number')
@@ -184,9 +185,9 @@ export function StudentOverview() {
   const courseTitle = typeof syllabus?.title === 'string' && syllabus.title.trim()
     ? syllabus.title
     : courseCode === 'TCF' || courseCode === 'TEF' ? 'Exam preparation' : 'Current course'
-  const courseDescription = typeof syllabus?.description === 'string' && syllabus.description.trim()
-    ? syllabus.description
-    : 'Your course plan, enrollment, and learning progress in one place.'
+  const courseDescription = [batch?.description, syllabus?.description]
+    .find((text): text is string => typeof text === 'string' && !!text.trim())
+    ?? 'Your course plan, enrollment, and learning progress in one place.'
   const allResults = rowsOf(data?.results ?? null).sort((a, b) => resultTime(b) - resultTime(a))
   const latestResult = allResults.find(item => item.status === 'published')
   const previousResult = latestResult && allResults.find(item =>
@@ -213,11 +214,11 @@ export function StudentOverview() {
     : currentLevel || '—'
   const latestScoreDetail = latestResult
     ? `${currentLevel || display(latestResult.program)} · ${trendLabel}`
-    : 'Published results will appear here'
+    : 'Every new word brings you closer to your first conversation.'
 
   return <section className="grid min-w-0 gap-4 p-3 sm:p-4">
     <Notice error={error} />
-    {loading && <p role="status" className="text-sm text-muted">Loading your dashboard…</p>}
+    {loading && <Loading>Loading your dashboard…</Loading>}
     {error && <button className={`${secondary} justify-self-start`} onClick={() => setRevision(value => value + 1)}>Try again</button>}
     {data && <>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[1.2fr_1.2fr_1fr]">
@@ -227,7 +228,7 @@ export function StudentOverview() {
         </motion.article>
         <motion.article initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: 0.04 }} className="grid min-h-[111px] content-center border border-line bg-raised px-3 py-2">
           <p className="truncate font-heading text-5xl font-bold tabular-nums">{latestScore}</p>
-          <p className="flex min-w-0 items-center gap-2 text-sm text-muted"><Asset file="5d42e8ebcd088b09.svg" className={`size-6 ${trendLabel === 'Decreasing' ? '-scale-y-100' : ''}`} /><span className="truncate">{latestScoreDetail}</span></p>
+          <p className="flex min-w-0 items-center gap-2 text-sm text-muted"><Asset file="5d42e8ebcd088b09.svg" className={`size-6 ${trendLabel === 'Decreasing' ? '-scale-y-100' : ''}`} /><span className="min-w-0">{latestScoreDetail}</span></p>
         </motion.article>
         <Link to="/student/examinations" className="grid min-h-[111px] content-center border border-line px-3 py-2 text-center hover:border-highlight md:col-span-2 xl:col-span-1">
           <p className="text-sm text-muted">Next test</p>
@@ -242,7 +243,7 @@ export function StudentOverview() {
           <h2 className="break-words text-center font-batch text-[clamp(3rem,8vw,6rem)] leading-none text-muted">{courseCode}</h2>
           <div className="mt-4 border-t border-line pt-3">
             <h3 className="text-base">{courseTitle}</h3>
-            <p className="mt-1 whitespace-pre-line text-sm leading-6 text-muted">{courseDescription}</p>
+            <p className="mt-1 whitespace-pre-line wrap-anywhere text-sm leading-6 text-muted">{courseDescription}</p>
           </div>
         </motion.article>
 
@@ -296,7 +297,7 @@ export function StudentResult() {
   const subjects = Array.isArray(data?.subjects) ? data.subjects.filter(isItem) : []
   return <Page title="Exam results" intro={data ? `${display(data.program)} · Test ${display(data.testNumber)}` : undefined}>
     <Link className={secondary} to="/student/results">Back to results</Link>
-    <div className="mt-4 grid gap-5"><Notice error={error} />{loading && <p role="status">Loading result…</p>}{error && <button className={`${secondary} justify-self-start`} onClick={() => setRevision(v => v + 1)}>Try again</button>}
+    <div className="mt-4 grid gap-5"><Notice error={error} />{loading && <Loading>Loading result…</Loading>}{error && <button className={`${secondary} justify-self-start`} onClick={() => setRevision(v => v + 1)}>Try again</button>}
     {data && <><header className={`${panel} p-5`}><h2 className="text-2xl">Overall result</h2><p className="mt-1 text-muted">{human(String(data.status ?? ''))}</p><p className="mt-3 font-heading text-5xl font-bold">{typeof data.totalScore === 'number' ? data.totalScore : 'Pending'}</p></header>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{subjects.map(subject => {
       const code = String(subject.code ?? '')

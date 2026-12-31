@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, getSession, isAuthReady, setSession, subscribeSession, type Role, type Session } from './api'
-import { Asset, Icon, Label, Notice, contentWidth, field, primary } from './ui'
+import { Loading, Asset, Icon, Label, Notice, contentWidth, field, primary } from './ui'
 
 export const useSession = () => useSyncExternalStore(subscribeSession, getSession)
 export const useAuthReady = () => useSyncExternalStore(subscribeSession, isAuthReady)
@@ -9,7 +9,7 @@ export function Protect({ role, children }: { role?: Role; children: React.React
   const session = useSession()
   const ready = useAuthReady()
   const location = useLocation()
-  if (!ready) return <main id="main" className={`${contentWidth} grid min-h-[50vh] place-items-center`}><p role="status" className="text-muted">Restoring your session…</p></main>
+  if (!ready) return <main id="main" className={`${contentWidth} grid min-h-[50vh] place-items-center`}><Loading>Restoring your session…</Loading></main>
   if (!session) return <Navigate to="/login" state={{ from: location.pathname }} replace />
   if (session.mustChangePassword && location.pathname !== '/account/password') return <Navigate to="/account/password" replace />
   if (role && session.role !== role) return <Navigate to={`/${session.role}`} replace />

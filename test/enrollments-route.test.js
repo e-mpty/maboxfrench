@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   userUpdateOne: vi.fn(),
   userExists: vi.fn(),
   batchFindOne: vi.fn(),
+  batchCreate: vi.fn(),
+  batchUpdate: vi.fn(),
   enrollmentExists: vi.fn(),
   enrollmentCreate: vi.fn(),
   enrollmentDeleteOne: vi.fn(),
@@ -23,7 +25,7 @@ vi.mock('../src/middleware/authenticate.js', () => ({
 }));
 vi.mock('../src/models/institute.js', () => ({
   AdmissionRequest: {},
-  Batch: { findOne: mocks.batchFindOne },
+  Batch: { findOne: mocks.batchFindOne, create: mocks.batchCreate, findByIdAndUpdate: mocks.batchUpdate },
   Enrollment: { exists: mocks.enrollmentExists, create: mocks.enrollmentCreate, deleteOne: mocks.enrollmentDeleteOne },
   FinancialRecord: {}
 }));
@@ -37,6 +39,20 @@ const app = express();
 app.use(express.json());
 app.use('/api/v1', instituteRouter);
 app.use(errorHandler);
+
+describe('Batch descriptions', () => {
+  const batch = { name: 'Morning', level: 'A1', timezone: 'Asia/Kolkata', startDate: '2027-01-01', endDate: '2027-04-01' };
+
+  it('saves a multiline description and lets an admin clear it later', async () => {
+    mocks.batchCreate.mockImplementationOnce(async body => ({ ...body, id: 'batch' }));
+    const description = 'Conversation practice\nMondays at 9';
+    const created = await request(app).post('/api/v1/batches').send({ ...batch, description }).expect(201);
+    expect(created.body.data.description).toBe(description);
+    mocks.batchUpdate.mockImplementationOnce(async (id, update) => ({ id, ...update.$set }));
+    const updated = await request(app).patch('/api/v1/batches/batch').send({ description: '' }).expect(200);
+    expect(updated.body.data.description).toBe('');
+  });
+});
 
 describe('POST /api/v1/enrollments', () => {
   let maxConcurrentQueries;

@@ -3,6 +3,12 @@ import { useSyncExternalStore } from 'react'
 export type Language = 'fr' | 'en'
 const key = 'mabox-language'
 const french: Record<string, string> = {
+  'Edit': 'Modifier', 'Delete': 'Supprimer', 'Archive': 'Archiver', 'Visible': 'Visible', 'Hidden': 'Masqué',
+  'Edit tests': 'Modifier les tests', 'Activate template': 'Activer le modèle', 'Create new version': 'Créer une version',
+  'Edit batch': 'Modifier le groupe', 'Change batch status': 'Modifier le statut du groupe',
+  'Published': 'Publié', 'Draft': 'Brouillon',
+  'Batch description': 'Description du groupe', 'Current course': 'Cours actuel',
+  'Every new word brings you closer to your first conversation.': 'Chaque nouveau mot vous rapproche de votre première conversation.',
   'Manage services': 'Gérer les services', 'Services': 'Services',
   'Add service': 'Ajouter un service', 'Remove service': 'Supprimer le service',
   'Home': 'Accueil', 'Demo': 'Démo', 'Exams': 'Examens', 'Pricing': 'Tarifs', 'Contact': 'Contact', 'Contact Us': 'Nous contacter',

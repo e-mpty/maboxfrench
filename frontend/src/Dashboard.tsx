@@ -4,9 +4,11 @@ import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
 import { motion, useReducedMotion } from 'motion/react'
 import { api, apiUrl, setSession, type Role } from './api'
 import { useSession } from './Account'
-import { Asset, danger, Icon, Label, Notice, Page, contentWidth, field, levels, panel, primary, secondary } from './ui'
+import { Loading, Asset, danger, Icon, Label, Notice, Page, contentWidth, field, levels, panel, primary, secondary } from './ui'
 import { DateTimePicker } from './DateTimePicker'
 import { display, human, idOf, isItem, pagination, rowsOf, titleOf, useData, type Dataset, type Item } from './dashboard/shared'
+import { RecordSummary, actionIcon } from './dashboard/RecordSummary'
+import { tr, useLanguage } from './localization'
 import { Editor, createActions, rowActions, type Action } from './dashboard/Editor'
 import { Download, PaymentBillDownload, PaymentBillUpload, StudentLibrary, StudentOverview, currencyValue } from './dashboard/StudentDashboard'
 export { StudentResult } from './dashboard/StudentDashboard'
@@ -188,7 +190,7 @@ function GlobalSearch() {
     </label>
     <select aria-label="Search category" className={`${field} max-w-xs`} value={category} onChange={event => setCategory(event.target.value)}>{categories.map(value => <option key={value} value={value}>{human(value)}</option>)}</select>
     {open && query.trim().length >= 2 && <div id="global-search-results" role="listbox" className="absolute inset-x-3 top-full max-h-80 overflow-y-auto border border-line bg-canvas shadow-xl">
-      {loading && <p role="status" className="p-3 text-sm text-muted">Searching…</p>}{error && <p role="alert" className="p-3 text-sm text-red-500">{error}</p>}
+      {loading && <Loading>Searching…</Loading>}{error && <p role="alert" className="p-3 text-sm text-red-500">{error}</p>}
       {!loading && !error && results.map((result, index) => <Link role="option" aria-selected={active === index} key={`${result.category}:${result.id}`} to={result.href} onMouseEnter={() => setActive(index)} className={`grid gap-0.5 border-b border-line p-3 text-sm last:border-0 ${active === index ? 'bg-raised' : 'hover:bg-raised'}`}><span className="flex justify-between gap-2"><strong>{highlight(result.title)}</strong><span className="text-xs text-muted">{result.category}</span></span><span className="text-muted">{highlight(result.subtitle)}</span></Link>)}
       {!loading && !error && !results.length && <p className="p-3 text-sm text-muted">No matching records.</p>}
     </div>}
@@ -201,6 +203,8 @@ function Collection({ role, section, title, endpoint }: { role: Role; section: s
   const [version, setVersion] = useState(0)
   const [editor, setEditor] = useState<{ action: Action; item?: Item }>()
   const [success, setSuccess] = useState('')
+  const language = useLanguage()
+  const [expanded, setExpanded] = useState<Item>()
   const [reviewingAttempt, setReviewingAttempt] = useState('')
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(query.trim()), 200)
@@ -216,7 +220,8 @@ function Collection({ role, section, title, endpoint }: { role: Role; section: s
   const path = `${endpoint}${params.size ? `?${params.toString()}` : ''}`
   const { data, error, loading } = useData<Dataset>(path, version)
   const pages = Number(pagination(data ?? null)?.pages ?? 1)
-  const records = rowsOf(data ?? null).filter(item => collectionSection === 'users' || !search || [titleOf(item), item.email, item.status, item.currentLevel].some(v => `${v ?? ''}`.toLowerCase().includes(search.toLowerCase())))
+  const records = rowsOf(data ?? null).filter(item => collectionSection === 'users' || !search || [titleOf(item), item.email, item.status, item.currentLevel, item.nameFr, item.titleFr, item.program, item.category, item.description, isItem(item.student) && titleOf(item.student)].some(v => `${v ?? ''}`.toLowerCase().includes(search.toLowerCase())))
+  const icon = workspaces[role].find(([key]) => key === section)?.[3] ?? 'file-list-3-line'
   const create = role === 'admin' ? createActions[section] : undefined
   function done() { setEditor(undefined); setVersion(v => v + 1); setSuccess('Changes saved.') }
   return <section className="grid min-w-0 gap-4">
@@ -225,25 +230,49 @@ function Collection({ role, section, title, endpoint }: { role: Role; section: s
     <Notice error={error} success={success} />
     {error && <button className={`${secondary} justify-self-start`} onClick={() => setVersion(v => v + 1)}>Try again</button>}
     {editor && !editor.item && <Editor key={editor.action.label} action={editor.action} path={endpoint} close={() => setEditor(undefined)} done={done} />}
-    {loading && <p role="status" className="text-muted">Loading {title.toLowerCase()}…</p>}
-    {section === 'overview' && isItem(data) ? <Overview data={data} role={role} /> : records.map((item, i) => <article key={idOf(item) || i} className={`${panel} grid gap-2 p-4`}>
-      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-lg">{titleOf(item)}</h3>{(item.studentOutcome ?? item.status) != null && <span className="badge badge-outline rounded-none border-line px-2 py-1 text-xs font-bold text-ink">{human(String(item.studentOutcome ?? item.status))}</span>}</div>
-      {section === 'attempts' && <div className="grid gap-1 text-sm text-muted">
-        <p><strong className="text-ink">Student:</strong> {isItem(item.student) ? titleOf(item.student) : 'Student'}</p>
-        <p><strong className="text-ink">Test:</strong> {isItem(item.examSession) ? `${String(item.examSession.name ?? 'Examination')} · ${String(item.examSession.program ?? '')} · Test ${String(item.examSession.testNumber ?? '')}` : 'Examination details unavailable'}</p>
-        {isItem(item.examSession) && <p><strong className="text-ink">Test date:</strong> {display(item.examSession.accessOpensAt)} <span className="px-1">·</span><strong className="text-ink">Question paper created:</strong> {display(item.testCreatedAt)}</p>}
-      </div>}
-      {Array.isArray(item.subjects) && <p className="text-sm text-muted">Score: {display(item.totalScore)}</p>}
-      {section === 'profile' ? <Details item={item} /> : role === 'student' && section === 'results' ? <Link className={`${secondary} justify-self-start`} to={`/student/results/${idOf(item)}`}>View result</Link> : <details><summary className="min-h-11 cursor-pointer py-2 text-sm text-highlight">View details</summary><Details item={role === 'student' && section === 'finance' && item.type === 'revenue' ? { ...item, type: 'stipend' } : item} /></details>}
-      {role === 'admin' && section === 'sessions' && ['A1', 'A2'].includes(String(item.program)) && <p className="text-sm text-muted">A1/A2 sessions use downloadable question papers, not online access codes.</p>}
-      {role === 'admin' && section === 'sessions' && !['A1', 'A2'].includes(String(item.program)) && item.status === 'draft' && <p className="text-sm text-muted">Schedule this session and set its access window before generating codes.</p>}
-      <div className="flex flex-wrap gap-2">{role === 'admin' && section === 'finance' && item.type === 'revenue' && Boolean(item.student) && <PaymentBillUpload id={idOf(item)} hasBill={isItem(item.bill)} onUploaded={() => { setVersion(v => v + 1); setSuccess('Payment bill uploaded.') }} />}{role === 'student' && section === 'finance' && item.type === 'revenue' && isItem(item.bill) && <PaymentBillDownload id={idOf(item)} />}{section === 'resources' && item.status !== 'archived' && <Download id={idOf(item)} />}{role === 'student' && section === 'examinations' && item.studentOutcome === 'in_progress' ? <Link className={primary} to={`/student/exam/lobby/${encodeURIComponent(String(item.studentAttemptId ?? ''))}`}>Resume exam</Link> : role === 'student' && section === 'examinations' && (item.studentOutcome === 'completed' || item.studentOutcome === 'missed') ? <p className="self-center text-sm text-muted">{item.studentOutcome === 'completed' ? 'Exam window closed · completed' : 'Exam window closed · missed'}</p> : role === 'student' && section === 'examinations' ? <Link className={primary} to={`/student/exam/${idOf(item)}`}>View exam</Link> : null}{role === 'teacher' && section === 'students' && <Link className={secondary} to={`/teacher/progression/${idOf(item)}`}>View progression</Link>}
-        {(role === 'admin' || (role === 'teacher' && section === 'attempts')) && rowActions(collectionSection, item, role).map(action => <button key={action.label} className={secondary} disabled={action.disabled} onClick={() => { setEditor({ action, item }); setSuccess('') }}>{action.label}</button>)}
-        {(role === 'admin' || role === 'teacher') && section === 'attempts' && <button className={secondary} onClick={() => setReviewingAttempt(current => current === idOf(item) ? '' : idOf(item))}>{reviewingAttempt === idOf(item) ? 'Hide answers' : 'Review writing'}</button>}
-      </div>
-      {(role === 'admin' || (role === 'teacher' && section === 'attempts')) && section === 'attempts' && reviewingAttempt === idOf(item) && <AttemptAnswerReview attemptId={idOf(item)} role={role} />}
-      {editor?.item === item && <Editor key={editor.action.label} action={editor.action} item={item} path={editor.action.endpoint ?? (role === 'teacher' && section === 'attempts' ? `/admin/exam-attempts/${idOf(item)}` : `${endpoint}/${idOf(item)}`)} close={() => setEditor(undefined)} done={done} />}
-    </article>)}
+    {loading && <Loading>Loading {title.toLowerCase()}…</Loading>}
+    {section === 'overview' && isItem(data) ? <Overview data={data} role={role} /> : section === 'profile' && isItem(data) ? <Details item={data} /> : records.length > 0 && (
+      <ul aria-label={title} className={`${panel} min-w-0 divide-y divide-line`}>
+        {records.map((item, i) => {
+          const actions = role === 'admin' || (role === 'teacher' && section === 'attempts') ? rowActions(collectionSection, item, role) : []
+          const studentResult = role === 'student' && section === 'results'
+          const record = role === 'student' && section === 'finance' && item.type === 'revenue' ? { ...item, type: 'stipend' } : item
+          const buttonStyle = 'grid size-11 shrink-0 place-items-center border border-transparent text-muted hover:border-control-line hover:bg-raised hover:text-highlight disabled:opacity-40 motion-safe:transition-colors'
+          return <li key={idOf(item) || i} style={{ animationDelay: Math.min(i, 6) * 30 + 'ms' }} className="content-arrive grid min-w-0 gap-2 p-3 focus-within:bg-raised/40 sm:px-4">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+              <RecordSummary section={section} item={record} icon={icon} />
+              <div className="flex flex-wrap items-center" role="group" aria-label={titleOf(item)}>
+                {studentResult ? <Link className={secondary} to={`/student/results/${idOf(item)}`}>View result</Link> :
+                  <button className={buttonStyle} aria-label={tr('View details', language)} title={tr('View details', language)} aria-expanded={expanded === item}
+                    onClick={() => setExpanded(expanded === item ? undefined : item)}>
+                    <Icon name={expanded === item ? 'eye-off-line' : 'eye-line'} />
+                  </button>}
+                {actions.map(action => {
+                  const label = tr(action.label, language)
+                  const active = editor?.item === item && editor.action.label === action.label
+                  return <button key={action.label} title={label} aria-label={label} aria-expanded={active} disabled={action.disabled}
+                    className={`${buttonStyle} ${active ? 'bg-raised text-highlight' : ''} ${/^(Delete|Archive|Cancel|Reject)/.test(action.label) ? 'hover:text-danger' : ''}`}
+                    onClick={() => { setEditor(active ? undefined : { action, item }); setSuccess('') }}>
+                    <Icon name={actionIcon(action.label)} />
+                  </button>
+                })}
+              </div>
+            </div>
+            {expanded === item && <div className="content-arrive border-t border-line pt-3"><Details item={record} /></div>}
+            {section === 'attempts' && isItem(item.examSession) && <p className="text-sm text-muted">
+              <strong>Test date:</strong> {display(item.examSession.accessOpensAt)}
+            </p>}
+            {role === 'admin' && section === 'sessions' && ['A1', 'A2'].includes(String(item.program)) && <p className="text-sm text-muted">A1/A2 sessions use downloadable question papers, not online access codes.</p>}
+            {role === 'admin' && section === 'sessions' && !['A1', 'A2'].includes(String(item.program)) && item.status === 'draft' && <p className="text-sm text-muted">Schedule this session and set its access window before generating codes.</p>}
+            <div className="flex flex-wrap gap-2 empty:hidden">{role === 'admin' && section === 'finance' && item.type === 'revenue' && Boolean(item.student) && <PaymentBillUpload id={idOf(item)} hasBill={isItem(item.bill)} onUploaded={() => { setVersion(v => v + 1); setSuccess('Payment bill uploaded.') }} />}{role === 'student' && section === 'finance' && item.type === 'revenue' && isItem(item.bill) && <PaymentBillDownload id={idOf(item)} />}{section === 'resources' && item.status !== 'archived' && <Download id={idOf(item)} />}{role === 'student' && section === 'examinations' && item.studentOutcome === 'in_progress' ? <Link className={primary} to={`/student/exam/lobby/${encodeURIComponent(String(item.studentAttemptId ?? ''))}`}>Resume exam</Link> : role === 'student' && section === 'examinations' && (item.studentOutcome === 'completed' || item.studentOutcome === 'missed') ? <p className="self-center text-sm text-muted">{item.studentOutcome === 'completed' ? 'Exam window closed · completed' : 'Exam window closed · missed'}</p> : role === 'student' && section === 'examinations' ? <Link className={primary} to={`/student/exam/${idOf(item)}`}>View exam</Link> : null}{role === 'teacher' && section === 'students' && <Link className={secondary} to={`/teacher/progression/${idOf(item)}`}>View progression</Link>}
+              {(role === 'admin' || role === 'teacher') && section === 'attempts' && <button className={secondary} onClick={() => setReviewingAttempt(current => current === idOf(item) ? '' : idOf(item))}>{reviewingAttempt === idOf(item) ? 'Hide answers' : 'Review writing'}</button>}
+            </div>
+            {(role === 'admin' || (role === 'teacher' && section === 'attempts')) && section === 'attempts' && reviewingAttempt === idOf(item) && <AttemptAnswerReview attemptId={idOf(item)} role={role} />}
+            {editor?.item === item && <Editor key={editor.action.label} action={editor.action} item={item} path={editor.action.endpoint ?? (role === 'teacher' && section === 'attempts' ? `/admin/exam-attempts/${idOf(item)}` : `${endpoint}/${idOf(item)}`)} close={() => setEditor(undefined)} done={done} />}
+          </li>
+        })}
+      </ul>
+    )}
     {!loading && !error && !records.length && <p className={`${panel} p-6 text-muted`}>{search ? 'No records match this search.' : 'No records to display yet.'}</p>}
     {pagination(data ?? null) && (pages > 1 || page > 1) && <nav className="flex flex-wrap items-center gap-3" aria-label="Pagination"><button className={secondary} onClick={() => setPage(p => p - 1)} disabled={page <= 1}>Previous</button><p className="text-sm">Page {page} of {Math.max(1, pages)}</p><button className={secondary} onClick={() => setPage(p => p + 1)} disabled={page >= pages}>Next</button></nav>}
   </section>
@@ -258,7 +287,7 @@ function AttemptAnswerReview({ attemptId, role = 'admin' }: { attemptId: string;
     <h4 className="font-bold">Student answers · read-only</h4>
     <p className="text-sm text-muted">Responses can be reviewed for grading but cannot be edited here.</p>
     <Notice error={error} />
-    {loading && <p role="status" className="text-sm text-muted">Loading submitted answers…</p>}
+    {loading && <Loading>Loading submitted answers…</Loading>}
     {papers.map((paper, paperIndex) => {
       const code = String(paper.subject ?? '')
       const subject = subjects.find(item => item.code === code)
@@ -290,6 +319,6 @@ function AttemptAnswerReview({ attemptId, role = 'admin' }: { attemptId: string;
 export function Progression() {
   const { id } = useParams()
   const { data, error, loading } = useData<Item>(`/teacher/students/${encodeURIComponent(id ?? '')}/progression`)
-  return <Page title="Student progression"><Link className={secondary} to="/teacher/students">Back to students</Link><div className="mt-4"><Notice error={error} />{loading && <p>Loading progression…</p>}{data && <Details item={data} />}</div></Page>
+  return <Page title="Student progression"><Link className={secondary} to="/teacher/students">Back to students</Link><div className="mt-4"><Notice error={error} />{loading && <Loading>Loading progression…</Loading>}{data && <Details item={data} />}</div></Page>
 }
 

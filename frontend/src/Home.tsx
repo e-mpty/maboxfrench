@@ -7,13 +7,24 @@ import { DateTimePicker } from './DateTimePicker'
 import { observeLocalization, setLanguage, tr, useLanguage } from './localization'
 import { assets as a, features, illustrations } from './home-art'
 import { updatePageMetadata } from './seo'
-import { Asset, Icon, Label, Layers, Notice, Page, contentWidth, field, levels, panel, primary, secondary } from './ui'
+import { Loading, Asset, Icon, Label, Layers, Notice, Page, contentWidth, field, levels, panel, primary, secondary } from './ui'
 type WebsiteItem = Record<string, unknown> & { _id?: string }
 type WebsiteSections = Record<string, WebsiteItem[]>
+let pendingContent: Promise<WebsiteSections> | undefined
 function useWebsiteContent() {
-  const [data, setData] = useState<WebsiteSections>({})
-  useEffect(() => { let active = true; api<WebsiteSections>('/website-content/public').then(value => { if (active) setData(value) }).catch(() => { if (active) setData({}) }); return () => { active = false } }, [])
-  return data
+  const [state, setState] = useState<{ data: WebsiteSections; loading: boolean; error?: string }>({ data: {}, loading: true })
+  useEffect(() => {
+    let active = true
+    // The header, page and footer request the same content on first render.
+    pendingContent ??= api<WebsiteSections>('/website-content/public', 'GET', undefined, true)
+      .finally(() => { pendingContent = undefined })
+    pendingContent.then(
+      data => { if (active) setState({ data, loading: false }) },
+      error => { if (active) setState({ data: {}, loading: false, error: error.message }) },
+    )
+    return () => { active = false }
+  }, [])
+  return state
 }
 const localized = (item: WebsiteItem, key: string, language: string) => String(item[`${key}${language === 'fr' ? 'Fr' : 'En'}`] ?? '')
 
@@ -26,7 +37,8 @@ function VideoGhost({ label, className = '' }: { label: string; className?: stri
   </div>
 }
 
-function VideoPreview({ video, label, language, className = '' }: { video?: WebsiteItem; label: string; language: string; className?: string }) {
+function VideoPreview({ loading, video, label, language, className = '' }: { loading: boolean; video?: WebsiteItem; label: string; language: string; className?: string }) {
+  if (loading) return <div className={`grid aspect-video w-full place-items-center bg-raised ${className}`}><Loading /></div>
   if (!video) return <VideoGhost label={label} className={className} />
   const url = typeof video.url === 'string' ? video.url : ''
   let youtubeId = ''
@@ -74,7 +86,7 @@ const floatingFrenchWords = [
   { word: 'Découvrir', position: 'right-[32%] bottom-[15%] text-xl', rotation: 5 },
 ]
 const navClass = ({ isActive }: { isActive: boolean }) => `inline-flex min-h-11 items-center px-2 underline-offset-8 motion-safe:transition-colors hover:text-highlight ${isActive ? 'decoration-accent underline' : ''}`
-const accentAura = 'aura isolate rounded-none text-accent duration-4000 [animation-iteration-count:1] motion-reduce:animate-none'
+const accentAura = 'aura isolate rounded-none text-accent duration-4000 motion-reduce:animate-none'
 const siteWidth = contentWidth
 const homeWidth = `${siteWidth} md:max-lg:px-[30px]`
 const pricingWidth = 'mx-auto w-full max-w-[1440px] px-3 md:px-[30px] lg:px-[clamp(62px,calc(11vw-51px),108px)]'
@@ -103,11 +115,20 @@ function NavGlyph({ file, className }: { file: string; className?: string }) {
 }
 
 export function Shell() {
-  const website = useWebsiteContent()
+  const { data: website } = useWebsiteContent()
   const announcement = website.announcements?.[0]
   const announcementVersion = announcement ? JSON.stringify([announcement._id, announcement.titleEn, announcement.titleFr, announcement.messageEn, announcement.messageFr, announcement.startsAt, announcement.expiresAt, announcement.published]) : ''
-  const [dismissedAnnouncement, setDismissedAnnouncement] = useState('')
-  useEffect(() => { if (!announcement?._id) return; try { setDismissedAnnouncement(localStorage.getItem(`mabox-announcement-${announcement._id}`) === announcementVersion ? announcementVersion : '') } catch { setDismissedAnnouncement('') } }, [announcement?._id, announcementVersion])
+  // Only mount the animated banner after checking this exact version.
+  const [visibleAnnouncement, setVisibleAnnouncement] = useState('')
+  useEffect(() => {
+    if (!announcement?._id) return
+    try {
+      const dismissed = localStorage.getItem(`mabox-announcement-${announcement._id}`)
+      setVisibleAnnouncement(dismissed === announcementVersion ? '' : announcementVersion)
+    } catch {
+      setVisibleAnnouncement(announcementVersion)
+    }
+  }, [announcement?._id, announcementVersion])
   const session = useSyncExternalStore(subscribeSession, getSession)
   const { pathname, hash } = useLocation()
   const language = useLanguage()
@@ -181,7 +202,7 @@ export function Shell() {
       </div>
     </div></div></header>
     <AnimatePresence>
-      {announcement && dismissedAnnouncement !== announcementVersion && !workspace && !authPage && !examRoom && (
+      {announcement && visibleAnnouncement === announcementVersion && !workspace && !authPage && !examRoom && (
         <motion.aside
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -191,14 +212,14 @@ export function Shell() {
           aria-live="polite"
         >
           <div className={`${width} mx-auto py-3`}>
-            <div className="announcement-aura mx-auto w-full max-w-[900px]">
-              <div className="grid gap-3 border border-accent bg-panel px-4 py-3 text-center text-ink sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+            <div className={`${accentAura} announcement-aura aura-dual aura-md mx-auto block w-full max-w-[900px]`}>
+              <div className="grid gap-3 bg-panel px-4 py-3 text-center text-ink sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                 <div className="min-w-0">
                   <strong>{localized(announcement, 'title', language)}</strong>
                   <p className="text-sm text-muted">{localized(announcement, 'message', language)}</p>
                 </div>
                 <div className="flex items-center justify-center gap-2">
-                  <button type="button" className={`${secondary} min-w-11`} aria-label={language === 'fr' ? 'Fermer l’annonce' : 'Dismiss announcement'} onClick={() => { const id = String(announcement._id); setDismissedAnnouncement(announcementVersion); try { localStorage.setItem(`mabox-announcement-${id}`, announcementVersion) } catch {} }}>×</button>
+                  <button type="button" className={`${secondary} min-w-11`} aria-label={language === 'fr' ? 'Fermer l’annonce' : 'Dismiss announcement'} onClick={() => { const id = String(announcement._id); setVisibleAnnouncement(''); try { localStorage.setItem(`mabox-announcement-${id}`, announcementVersion) } catch {} }}>×</button>
                 </div>
               </div>
             </div>
@@ -255,7 +276,7 @@ function Footer({ light, compact, width, home }: { light: boolean; compact: bool
     scheduleUpdate()
     return () => window.clearTimeout(timer)
   }, [])
-  const content = useWebsiteContent()
+  const { data: content } = useWebsiteContent()
   const language = useLanguage()
   const socials = content.social ?? []
   const contacts = content.contacts ?? []
@@ -277,7 +298,7 @@ function Art({ index }: { index: number }) {
 }
 
 export function Home() {
-  const website = useWebsiteContent()
+  const { data: website, loading } = useWebsiteContent()
   const language = useLanguage()
   const homepageVideo = (slot: string) => website.videos?.find(video => video.homepageSlot === slot)
 const [welcomeIndex, setWelcomeIndex] = useState(0)
@@ -291,8 +312,8 @@ const [welcomeIndex, setWelcomeIndex] = useState(0)
   const scrollReveal = {
     initial: reduced ? false : { opacity: 0, y: 16 },
     whileInView: { opacity: 1, y: 0 },
-    viewport: { once: true, amount: 0.12 },
-    transition: { duration: reduced ? 0 : 0.72, ease: 'easeOut' as const },
+    viewport: { once: true, amount: 'some' as const },
+    transition: { duration: reduced ? 0 : 0.36, ease: 'easeOut' as const },
   }
   useEffect(() => {
     if (reduced) return
@@ -384,7 +405,7 @@ return <main id="main" data-node-id="8002:55" data-tablet-node-id="8413:5133" cl
         <p className="text-center font-mono text-sm md:text-base">{tr('Meet the best and the most interactive and effective way to learn online', language)}</p>
         <div className="mx-auto grid max-w-[810px] gap-5 py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-center md:gap-12">
           <div className="grid justify-items-center gap-4 text-center md:justify-items-end md:text-right"><h3 className="text-3xl">{tr('Speak With Cofidense', language)}</h3><article className={`${panel} grid max-w-md gap-2 p-4 text-left`}><h4 className="text-xl">TCF <span className="text-highlight">SPEAKING</span> Sample</h4><p className="text-sm text-muted">{tr('We offer a well-structured teaching approach. Easy to follow and efficient.', language)}</p><p className="text-sm text-muted">{tr('The development of our syllabus (grammar, vocabulary) along with the exercises.', language)}</p></article></div>
-          <VideoPreview video={homepageVideo('tcf_speaking')} label={tr('Preview: TCF Speaking Sample', language)} language={language} className="md:aspect-[3/4]" />
+          <VideoPreview loading={loading} video={homepageVideo('tcf_speaking')} label={tr('Preview: TCF Speaking Sample', language)} language={language} className="md:aspect-[3/4]" />
         </div>
         <p className="py-3 text-center font-quote text-sm italic text-muted">{tr('Meet the best and the most interactive and effective way to learn online', language)}</p>
         <div className="grid gap-6">{features.map(([title, ...copy], index) => <motion.article initial={reduced ? false : { y: 10, opacity: .78 }} whileInView={{ y: 0, opacity: 1 }} viewport={{ once: true, amount: .12 }} transition={{ duration: .3 }} key={title} className="relative grid items-center border border-line bg-raised md:grid-cols-[minmax(0,284.667px)_minmax(0,1fr)] md:max-lg:min-h-[305px] md:max-lg:items-start md:max-lg:gap-2.5 lg:grid-cols-[minmax(0,24%)_minmax(0,1fr)_minmax(0,16%)]">
@@ -400,11 +421,11 @@ return <main id="main" data-node-id="8002:55" data-tablet-node-id="8413:5133" cl
         </header>
         <div className="grid gap-4">
           <article className="grid border border-line bg-panel md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-            <VideoPreview video={homepageVideo('student_view')} label={tr('Preview: View from student side', language)} language={language} className="md:aspect-[3/2]" />
+            <VideoPreview loading={loading} video={homepageVideo('student_view')} label={tr('Preview: View from student side', language)} language={language} className="md:aspect-[3/2]" />
             <div className="grid content-start gap-2 p-4"><h3 className="text-xl">{tr('View from student side', language)}</h3><p className="text-sm text-muted">{tr('Here, you can watch a B1-level student participating in a speaking class and putting into practice the vocabulary and grammar skills acquired from the A1 level.', language)}</p><p className="text-sm text-muted">{tr('The topic focuses on expressing an opinion and sharing personal experiences after visiting a restaurant.', language)}</p></div>
           </article>
           <article className="grid border border-line bg-panel md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-            <VideoPreview video={homepageVideo('teacher_view')} label={tr('Preview: View from teacher side', language)} language={language} className="md:aspect-[3/2]" />
+            <VideoPreview loading={loading} video={homepageVideo('teacher_view')} label={tr('Preview: View from teacher side', language)} language={language} className="md:aspect-[3/2]" />
             <div className="grid content-start gap-2 p-4"><h3 className="text-xl">{tr('View from teacher side', language)}</h3><p className="text-sm text-muted">{tr('Here, you can watch a tutor teaching a B2-level student how to use the infinitive in French.', language)}</p><p className="text-sm text-muted">{tr('The lesson focuses on understanding the different uses of the infinitive, learning the grammatical rules, and applying them correctly in everyday communication.', language)}</p></div>
           </article>
         </div>
@@ -498,17 +519,18 @@ export function Privacy() {
 }
 
 export function Pricing() {
-  const content = useWebsiteContent()
+  const { data: content, loading, error } = useWebsiteContent()
   const language = useLanguage()
   const plans = content.pricing ?? []
   return <main id="main" data-node-id="8413:2953" className={`${pricingWidth} pb-4 pt-2`}>
     <header className="text-center"><h1 className="text-[clamp(2.25rem,11.5vw,3rem)] leading-none md:text-6xl xl:text-7xl">{language === 'fr' ? 'Nos tarifs' : 'Our pricing'}</h1><p className="mt-5 text-ink">{language === 'fr' ? 'Découvrez nos formules' : 'Check out our affordable pricing plans'}</p></header>
+    {loading && <Loading />}<Notice error={error} />
     <div className="mx-auto mt-8 flex max-w-[1140px] flex-wrap items-stretch justify-center gap-5">
       {plans.map((plan, index) => {
         const highlighted = plan.highlighted === true
         const features = Array.isArray(plan[`features${language === 'fr' ? 'Fr' : 'En'}`]) ? plan[`features${language === 'fr' ? 'Fr' : 'En'}`] as string[] : []
         const destination = String(plan.destination ?? '/contact')
-        const content = <article key={String(plan._id ?? index)} className={`flex w-full min-w-0 max-w-[360px] flex-col border bg-panel px-5 pt-5 font-mono text-ink ${highlighted ? 'min-h-[450px] border-accent/40 pb-[calc(1.25rem-var(--aura-padding))]' : 'min-h-[425px] border-line pb-5'}`}>
+        const content = <article key={String(plan._id ?? index)} className={`flex w-full min-w-0 max-w-[360px] flex-col border bg-panel content-arrive px-5 pt-5 font-mono text-ink ${highlighted ? 'min-h-[450px] border-accent/40 pb-[calc(1.25rem-var(--aura-padding))]' : 'min-h-[425px] border-line pb-5'}`}>
           <h2 className={highlighted ? 'text-3xl leading-none text-accent' : 'text-xl'}>{localized(plan, 'name', language)}</h2>
           <p className="mt-2 text-sm text-subtle">{localized(plan, 'audience', language)}</p>
           <p className="my-2 font-price text-4xl font-bold">{new Intl.NumberFormat('en-US', { style: 'currency', currency: String(plan.currency ?? 'USD') }).format(Number(plan.price ?? 0))}</p>
@@ -520,7 +542,7 @@ export function Pricing() {
         return highlighted ? <div key={String(plan._id ?? index)} className={`${accentAura} aura-dual aura-md flex w-full max-w-[380px] justify-center`}>{content}</div> : content
       })}
     </div>
-    {!plans.length && <p className="mx-auto mt-8 max-w-xl text-center text-muted">{language === 'fr' ? 'Aucune formule tarifaire n’est publiée pour le moment.' : 'No pricing plans are published yet.'}</p>}
+    {!loading && !error && !plans.length && <p className="mx-auto mt-8 max-w-xl text-center text-muted">{language === 'fr' ? 'Aucune formule tarifaire n’est publiée pour le moment.' : 'No pricing plans are published yet.'}</p>}
     <p className="mx-auto mt-4 text-center text-sm text-muted">{language === 'fr' ? 'Confirmez les tarifs et disponibilités avec Mabox. La demande de formule ne déclenche aucun paiement.' : 'Confirm current prices and availability with Mabox. Selecting a plan sends you to an inquiry form; it won’t charge you.'}</p>
   </main>
 }
@@ -537,7 +559,7 @@ export function About() {
 }
 
 export function PublicResources() {
-  const content = useWebsiteContent()
+  const { data: content, loading, error } = useWebsiteContent()
   const language = useLanguage()
   const [category, setCategory] = useState('all')
   const [query, setQuery] = useState('')
@@ -548,8 +570,9 @@ export function PublicResources() {
     <div className="grid gap-4 md:grid-cols-[220px_minmax(0,1fr)]">
       <nav aria-label={language === 'fr' ? 'Catégories de ressources' : 'Resource categories'} className="grid content-start gap-1">{Object.entries(labels).map(([key, label]) => <button key={key} type="button" aria-pressed={category === key} onClick={() => setCategory(key)} className={`min-h-11 border px-3 text-left ${category === key ? 'border-accent bg-raised text-highlight' : 'border-line hover:bg-raised'}`}>{label}</button>)}</nav>
       <section className="grid content-start gap-3"><label className="grid gap-1 text-sm">{language === 'fr' ? 'Rechercher' : 'Search'}<input className={field} value={query} onChange={event => setQuery(event.target.value)} /></label>
-        {items.map((item, index) => <article key={String(item._id ?? index)} className={`${panel} grid gap-2 p-4`}>{typeof item.thumbnailUrl === 'string' && item.thumbnailUrl && <img src={item.thumbnailUrl} alt="" className="max-h-48 w-full object-cover" />}<div className="flex items-start justify-between gap-3"><h2 className="text-xl">{localized(item, 'title', language)}</h2><span className="shrink-0 text-xs text-muted">{labels[String(item.category)] ?? item.category}</span></div><p className="text-sm text-muted">{localized(item, 'description', language)}</p><a className={`${secondary} justify-self-start`} href={openResource(item)} target="_blank" rel="noopener noreferrer">{language === 'fr' ? 'Ouvrir la ressource' : 'Open resource'}</a></article>)}
-        {!items.length && <p className={`${panel} p-5 text-muted`}>{language === 'fr' ? 'Aucune ressource publiée ne correspond à votre recherche.' : 'No published resources match your search.'}</p>}
+        {loading && <Loading />}<Notice error={error} />
+        {items.map((item, index) => <article key={String(item._id ?? index)} className={`${panel} content-arrive grid gap-2 p-4`}>{typeof item.thumbnailUrl === 'string' && item.thumbnailUrl && <img src={item.thumbnailUrl} alt="" className="max-h-48 w-full object-cover" />}<div className="flex items-start justify-between gap-3"><h2 className="text-xl">{localized(item, 'title', language)}</h2><span className="shrink-0 text-xs text-muted">{labels[String(item.category)] ?? item.category}</span></div><p className="text-sm text-muted">{localized(item, 'description', language)}</p><a className={`${secondary} justify-self-start`} href={openResource(item)} target="_blank" rel="noopener noreferrer">{language === 'fr' ? 'Ouvrir la ressource' : 'Open resource'}</a></article>)}
+        {!loading && !error && !items.length && <p className={`${panel} p-5 text-muted`}>{language === 'fr' ? 'Aucune ressource publiée ne correspond à votre recherche.' : 'No published resources match your search.'}</p>}
       </section>
     </div>
   </Page>

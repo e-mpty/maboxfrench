@@ -13,7 +13,7 @@
 @font-face { font-family: "Inter:Regular"; src: url("https://static.figma.com/font/Inter_1") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }
 
 @keyframes page-arrive {
-  from { opacity: .94; }
+  from { opacity: .35; }
   to { opacity: 1; }
 }
 
@@ -64,26 +64,12 @@
 .react-datepicker__navigation { display: none; }
 .react-datepicker__triangle { display: none; }
 
-.announcement-aura {
-  position: relative;
-  isolation: isolate;
+@keyframes content-arrive {
+  from { opacity: 0; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
 }
-.announcement-aura::before {
-  position: absolute;
-  z-index: -1;
-  inset: -2px;
-  border: 1px solid var(--m-accent);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--m-accent) 24%, transparent);
-  content: "";
-  opacity: .24;
-  animation: announcement-aura-pulse 5s ease-in-out infinite;
-}
-@keyframes announcement-aura-pulse {
-  0%, 100% { opacity: .24; }
-  50% { opacity: .48; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .announcement-aura::before { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .content-arrive { animation: content-arrive .28s cubic-bezier(.22,1,.36,1) backwards; }
 }
 
 .exam-timeline {

@@ -15,6 +15,7 @@ import { deletePrivateFile, getPrivateDownloadUrl, hashFile, privateUploadStorag
 
 export const instituteRouter = Router();
 const admin = requireRoles('admin');
+const batchDescription = z.string().trim().max(2000).optional();
 const level = z.enum(['A1', 'A2', 'B1', 'B2', 'TCF Canada', 'TEF Canada']);
 const publicLimit = rateLimit({ windowMs: 60 * 60_000, limit: 8, standardHeaders: 'draft-8', legacyHeaders: false });
 const page = req => ({ page: Math.max(1, Number(req.query.page) || 1), limit: Math.min(100, Math.max(1, Number(req.query.limit) || 25)) });
@@ -25,7 +26,11 @@ const safeFinancialRecord = record => {
 };
 const list = async (req, res, Model, filter = {}, transform = value => value) => {
   const { page: n, limit } = page(req);
-  const [items, total] = await Promise.all([Model.find(filter).sort({ createdAt: -1 }).skip((n - 1) * limit).limit(limit), Model.countDocuments(filter)]);
+  const query = Model.find(filter).sort({ createdAt: -1 }).skip((n - 1) * limit).limit(limit);
+  if (Model === Enrollment && req.user.role === 'admin') {
+    query.populate('student', 'firstName lastName').populate('batch', 'name');
+  }
+  const [items, total] = await Promise.all([query, Model.countDocuments(filter)]);
   res.json({ success: true, data: { items: items.map(transform), pagination: { page: n, limit, total, pages: Math.ceil(total / limit) } } });
 };
 const audit = (req, action, type, id, changes) => AuditLog.create({ actor: req.user.id, action, resourceType: type, resourceId: String(id), changes, requestId: req.id });
@@ -85,11 +90,11 @@ instituteRouter.patch('/admission-requests/:id/status', admin, async (req, res, 
 });
 
 instituteRouter.post('/batches', admin, async (req, res, next) => {
-  try { const body = z.object({ name: z.string().trim().min(1).max(120), level, timezone: z.string().min(1).max(64), startDate: z.coerce.date(), endDate: z.coerce.date(), teacher: objectIdSchema.optional() }).strict().parse(req.body); if (body.startDate >= body.endDate) throw new HttpError(422, 'INVALID_DATE_RANGE', 'Batch end date must be after start date'); if (body.teacher && !await User.exists({ _id: body.teacher, role: 'teacher', status: 'active' })) throw new HttpError(422, 'INVALID_TEACHER', 'Active teacher not found'); const item = await Batch.create(body); await audit(req, 'batch.create', 'batch', item.id); res.status(201).json({ success: true, data: item }); } catch (e) { next(e); }
+  try { const body = z.object({ name: z.string().trim().min(1).max(120), description: batchDescription, level, timezone: z.string().min(1).max(64), startDate: z.coerce.date(), endDate: z.coerce.date(), teacher: objectIdSchema.optional() }).strict().parse(req.body); if (body.startDate >= body.endDate) throw new HttpError(422, 'INVALID_DATE_RANGE', 'Batch end date must be after start date'); if (body.teacher && !await User.exists({ _id: body.teacher, role: 'teacher', status: 'active' })) throw new HttpError(422, 'INVALID_TEACHER', 'Active teacher not found'); const item = await Batch.create(body); await audit(req, 'batch.create', 'batch', item.id); res.status(201).json({ success: true, data: item }); } catch (e) { next(e); }
 });
 instituteRouter.get('/batches', async (req, res, next) => { try { const filter = req.user.role === 'teacher' ? { teacher: req.user.id } : {}; await list(req, res, Batch, filter); } catch (e) { next(e); } });
 instituteRouter.get('/batches/:id', async (req, res, next) => { try { const item = await Batch.findById(req.params.id); if (!item) throw new HttpError(404, 'NOT_FOUND', 'Batch not found'); if (req.user.role === 'teacher' && String(item.teacher) !== req.user.id) throw new HttpError(403, 'FORBIDDEN', 'You are not assigned to this batch'); res.json({ success: true, data: item }); } catch (e) { next(e); } });
-instituteRouter.patch('/batches/:id', admin, async (req, res, next) => { try { const body = z.object({ name: z.string().trim().min(1).max(120).optional(), timezone: z.string().min(1).max(64).optional(), startDate: z.coerce.date().optional(), endDate: z.coerce.date().optional(), teacher: objectIdSchema.nullable().optional() }).strict().parse(req.body); const item = await Batch.findByIdAndUpdate(req.params.id, { $set: body }, { new: true, runValidators: true }); if (!item) throw new HttpError(404, 'NOT_FOUND', 'Batch not found'); await audit(req, 'batch.update', 'batch', item.id, body); res.json({ success: true, data: item }); } catch (e) { next(e); } });
+instituteRouter.patch('/batches/:id', admin, async (req, res, next) => { try { const body = z.object({ name: z.string().trim().min(1).max(120).optional(), description: batchDescription, timezone: z.string().min(1).max(64).optional(), startDate: z.coerce.date().optional(), endDate: z.coerce.date().optional(), teacher: objectIdSchema.nullable().optional() }).strict().parse(req.body); const item = await Batch.findByIdAndUpdate(req.params.id, { $set: body }, { new: true, runValidators: true }); if (!item) throw new HttpError(404, 'NOT_FOUND', 'Batch not found'); await audit(req, 'batch.update', 'batch', item.id, body); res.json({ success: true, data: item }); } catch (e) { next(e); } });
 instituteRouter.patch('/batches/:id/status', admin, async (req, res, next) => { try { const { status } = z.object({ status: z.enum(['planned', 'active', 'completed', 'archived']) }).parse(req.body); const item = await Batch.findByIdAndUpdate(req.params.id, { $set: { status, ...(status === 'archived' ? { archivedAt: new Date() } : {}) } }, { new: true, runValidators: true }); if (!item) throw new HttpError(404, 'NOT_FOUND', 'Batch not found'); await audit(req, 'batch.status', 'batch', item.id, { status }); res.json({ success: true, data: item }); } catch (e) { next(e); } });
 instituteRouter.get('/batches/:id/students', requireRoles('admin', 'teacher'), async (req, res, next) => { try { if (req.user.role === 'teacher' && !await Batch.exists({ _id: req.params.id, teacher: req.user.id })) throw new HttpError(403, 'FORBIDDEN', 'You are not assigned to this batch'); const students = await User.find({ role: 'student', currentBatch: req.params.id, status: 'active' }).select('firstName lastName email currentLevel status'); res.json({ success: true, data: students }); } catch (e) { next(e); } });
 
