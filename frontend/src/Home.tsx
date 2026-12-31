@@ -497,16 +497,16 @@ export function Pricing() {
         const highlighted = plan.highlighted === true
         const features = Array.isArray(plan[`features${language === 'fr' ? 'Fr' : 'En'}`]) ? plan[`features${language === 'fr' ? 'Fr' : 'En'}`] as string[] : []
         const destination = String(plan.destination ?? '/contact')
-        const content = <article key={String(plan._id ?? index)} className={`flex w-full min-w-0 max-w-[360px] flex-col border bg-panel px-5 pt-5 font-mono text-ink ${highlighted ? 'min-h-[450px] border-accent/40 pb-9' : 'min-h-[425px] border-line pb-5'}`}>
+        const content = <article key={String(plan._id ?? index)} className={`flex w-full min-w-0 max-w-[360px] flex-col border bg-panel px-5 pt-5 font-mono text-ink ${highlighted ? 'min-h-[450px] border-accent/40 pb-[calc(1.25rem-var(--aura-padding))]' : 'min-h-[425px] border-line pb-5'}`}>
           <h2 className={highlighted ? 'text-3xl leading-none text-accent' : 'text-xl'}>{localized(plan, 'name', language)}</h2>
           <p className="mt-2 text-sm text-subtle">{localized(plan, 'audience', language)}</p>
-          <p className="my-2 font-price text-4xl font-bold">{new Intl.NumberFormat(language === 'fr' ? 'fr-FR' : 'en-US', { style: 'currency', currency: String(plan.currency ?? 'USD') }).format(Number(plan.price ?? 0))}</p>
+          <p className="my-2 font-price text-4xl font-bold">{new Intl.NumberFormat('en-US', { style: 'currency', currency: String(plan.currency ?? 'USD') }).format(Number(plan.price ?? 0))}</p>
           <p className="text-muted">{localized(plan, 'billing', language)}</p>
           {localized(plan, 'description', language) && <p className="mt-3 text-sm text-muted">{localized(plan, 'description', language)}</p>}
           <ul className="my-5 grid grow content-start gap-3 border-t border-line pt-4">{features.map(feature => <li key={feature} className="flex items-start gap-3 text-sm sm:text-base"><Asset file="c7b5469da4b9d94c.svg" className="size-6 shrink-0 [html[data-theme=mabox-dark]_&]:invert" />{feature}</li>)}</ul>
           <Link className={highlighted ? primary : 'inline-flex min-h-11 items-center justify-center gap-2 bg-neutral-action px-4 py-2 text-center text-sm text-on-neutral-action motion-safe:transition-colors hover:bg-neutral-action-hover'} to={destination.startsWith('/') && !destination.startsWith('//') ? destination : '/contact'}>{localized(plan, 'button', language)}<NavGlyph file="9991fb9fabd6b6e7.svg" /></Link>
         </article>
-        return highlighted ? <div key={String(plan._id ?? index)} className={`${accentAura} aura-dual aura-md w-full max-w-[380px]`}>{content}</div> : content
+        return highlighted ? <div key={String(plan._id ?? index)} className={`${accentAura} aura-dual aura-md flex w-full max-w-[380px] justify-center`}>{content}</div> : content
       })}
     </div>
     {!plans.length && <p className="mx-auto mt-8 max-w-xl text-center text-muted">{language === 'fr' ? 'Aucune formule tarifaire n’est publiée pour le moment.' : 'No pricing plans are published yet.'}</p>}
