@@ -70,9 +70,10 @@ function signPayload(payload) {
   return `${encoded}.${signature}`;
 }
 
-function createFileUrl(key, name, contentType, expiresIn, disposition) {
+function createFileUrl(key, name, contentType, expiresIn, disposition, resourceUser) {
   filePathForKey(key);
   const token = signPayload({
+    resourceUser: resourceUser ?? null,
     key,
     name: String(name || 'download').slice(0, 255),
     contentType,
@@ -82,8 +83,8 @@ function createFileUrl(key, name, contentType, expiresIn, disposition) {
   return `private-files/${token}`;
 }
 
-export function getPrivateDownloadUrl(key, name, contentType) {
-  return createFileUrl(key, name, contentType, 120, 'attachment');
+export function getPrivateDownloadUrl(key, name, contentType, resourceUser) {
+  return createFileUrl(key, name, contentType, 120, 'attachment', resourceUser);
 }
 
 export function getPrivatePlaybackUrl(key, name, contentType, expiresIn = 6 * 60 * 60) {

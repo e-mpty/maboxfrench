@@ -60,6 +60,10 @@ const patch = (label: string, inputs: Input[], suffix?: string): Action => ({ la
 const change = (label: string, status: string, suffix = ''): Action => ({ label, method: 'PATCH', suffix, payload: { status }, confirm: true })
 const archive: Action = { label: 'Archive', method: 'DELETE', confirm: true }
 export function rowActions(section: string, item: Item, role: Role = 'admin'): Action[] {
+  if (section === 'testimonial-review') return [
+    ...(item.status === 'pending' ? [patch('Approve testimonial', [], '/approve')] : []),
+    { label: 'Reject testimonial', method: 'DELETE', confirm: true },
+  ]
   if (section.startsWith('website-')) {
     const create = createActions[section]
     const remove = { ...archive, label: 'Delete' }
@@ -514,6 +518,9 @@ export function Editor({ action, path, item, close, done }: { action: Action; pa
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (generating) return
+    if (action.label === 'Reject testimonial' && !window.confirm(fr
+      ? 'Supprimer définitivement ce témoignage ? Cette action est irréversible.'
+      : 'Permanently delete this testimonial? This cannot be undone.')) return
     setBusy(true)
     setError('')
     try {

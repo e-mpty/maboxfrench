@@ -53,6 +53,7 @@ const workspaces = {
     ['website-pricing', 'Pricing cards', '/admin/website-content/pricing', 'price-tag-3-line'],
     ['website-social', 'Social links', '/admin/website-content/social', 'share-line'],
     ['website-contacts', 'Footer contacts', '/admin/website-content/contacts', 'contacts-line'],
+    ['testimonial-review', 'Testimonial submissions', '/admin/testimonials', 'chat-check-line'],
     ['website-testimonials', 'Testimonials', '/admin/website-content/testimonials', 'chat-quote-line'],
     ['website-videos', 'Videos', '/admin/website-content/videos', 'video-line'],
     ['website-announcements', 'Announcements', '/admin/website-content/announcements', 'notification-3-line'],
@@ -101,7 +102,7 @@ const menuGroups: Record<Role, { title: string; icon: string; keys: string[] }[]
     { title: 'Learning', icon: 'book-open-line', keys: ['syllabus', 'resources'] },
     { title: 'Exams', icon: 'file-list-3-line', keys: ['templates', 'papers', 'sessions', 'attempts', 'results'] },
     { title: 'Operations', icon: 'settings-3-line', keys: ['finance', 'audit'] },
-    { title: 'Website Management', icon: 'global-line', keys: ['website-pricing', 'website-social', 'website-contacts', 'website-testimonials', 'website-videos', 'website-announcements', 'website-resources'] },
+    { title: 'Website Management', icon: 'global-line', keys: ['website-pricing', 'website-social', 'website-contacts', 'testimonial-review', 'website-testimonials', 'website-videos', 'website-announcements', 'website-resources'] },
   ],
   student: [
     { title: 'Subscription', icon: 'bank-card-line', keys: ['enrollments', 'profile', 'academic-history', 'finance'] },
@@ -259,6 +260,9 @@ function Collection({ role, section, title, endpoint }: { role: Role; section: s
                 })}
               </div>
             </div>
+            {section === 'testimonial-review' && <div className="grid min-w-0 gap-1">
+              <p className="whitespace-pre-wrap wrap-anywhere">{String(item.content)}</p>
+            </div>}
             {expanded === item && <div className="content-arrive border-t border-line pt-3"><Details item={record} /></div>}
             {section === 'attempts' && isItem(item.examSession) && <p className="text-sm text-muted">
               <strong>Test date:</strong> {display(item.examSession.accessOpensAt)}

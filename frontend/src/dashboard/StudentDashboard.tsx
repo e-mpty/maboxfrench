@@ -2,7 +2,7 @@
 import { Link, useParams } from 'react-router-dom'
 import { motion, useReducedMotion } from 'motion/react'
 import { useLanguage } from '../localization'
-import { api, apiUrl } from '../api'
+import { api, apiUrl, downloadResource } from '../api'
 import { Loading, Asset, Icon, Notice, Page, field, panel, primary, secondary } from '../ui'
 import { display, human, idOf, isItem, rowsOf, titleOf, useData, type Dataset, type Item } from './shared'
 export function Download({ id, featured = false }: { id: string; featured?: boolean }) {
@@ -14,10 +14,7 @@ export function Download({ id, featured = false }: { id: string; featured?: bool
   return <><button className={actionClass} disabled={busy} onClick={async () => {
     setBusy(true); setError('')
     try {
-      const { url } = await api<{ url: string }>(`/resources/${id}/download`)
-      const destination = new URL(apiUrl(url))
-      if (destination.protocol !== 'https:' && destination.protocol !== 'http:') throw new Error('Invalid download link.')
-      window.location.assign(destination.href)
+      await downloadResource('/resources/' + id + '/download')
     } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
   }}>{featured ? <Asset file="f3a5262264412264.svg" className="size-6" /> : <Icon name="download-line" />}{busy ? 'Preparing…' : 'Download'}</button><Notice error={error} /></>
 }

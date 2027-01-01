@@ -2,11 +2,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import multer from 'multer';
-import { WebsiteContent } from '../models/website.js';
+import { User } from '../models/user.js';
+import { objectIdSchema } from '../utils/validation.js';
+import { Testimonial, WebsiteContent, studentTestimonialLimit } from '../models/website.js';
 import { AuditLog } from '../models/audit-log.js';
 import { authenticateRequest, requireRoles } from '../middleware/authenticate.js';
-import { privateUploadStorage, storageKeyForUpload, deletePrivateFile } from '../storage/local-files.js';
-import { getPrivatePlaybackUrl } from '../storage/local-files.js';
+import { privateUploadStorage, storageKeyForUpload, deletePrivateFile, getPrivatePlaybackUrl, getPrivateDownloadUrl } from '../storage/local-files.js';
 import { HttpError } from '../utils/http-error.js';
 
 export const websiteRouter = Router();
@@ -112,13 +113,83 @@ websiteRouter.get('/website-content/public', async (req, res, next) => {
     const content = await getContent();
     const sections = {};
     for (const name of sectionNames) {
+      if (name === 'resources') continue;
       let items = [...content.sections[name]].filter(item => item.visible !== false).sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0));
       if (name === 'announcements') items = items.filter(item => item.published && (!item.startsAt || new Date(item.startsAt) <= now) && (!item.expiresAt || new Date(item.expiresAt) > now)).slice(0, 1);
       sections[name] = items.map(item => safeItem(item, { publicView: true }));
     }
-    res.json({ success: true, data: sections });
+    const approved = await Testimonial.find({ status: 'approved' }).select('name content').sort({ approvedAt: -1 }).lean();
+    sections.testimonials.push(...approved.map(({ _id, name, content }) => ({ _id, name, textEn: content, textFr: content })));
+    res.set('Cache-Control', 'no-store').json({ success: true, data: sections });
   } catch (error) { next(error); }
 });
+websiteRouter.get('/website-content/resources', authenticateRequest, async (req, res) => {
+  const content = await getContent();
+  const data = content.sections.resources.filter(item => item.visible !== false)
+    .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
+    .map(item => safeItem(item));
+  res.set('Cache-Control', 'private, no-store').json({ success: true, data });
+});
+
+websiteRouter.get('/website-content/resources/:id/download', authenticateRequest, async (req, res) => {
+  const content = await getContent();
+  const item = content.sections.resources.find(row => String(row._id) === req.params.id && row.visible !== false);
+  if (!item?.storageKey || item.source !== 'upload') throw new HttpError(404, 'RESOURCE_NOT_FOUND', 'Resource not found');
+  const url = getPrivateDownloadUrl(item.storageKey, item.originalFilename || item.titleEn, item.mimeType, req.user.id);
+  res.set('Cache-Control', 'private, no-store').json({ success: true, data: { url } });
+});
+
+websiteRouter.get('/testimonials/remaining', authenticateRequest, requireRoles('student'), async (req, res) => {
+  const count = await Testimonial.countDocuments({ author: req.user.id });
+  res.set('Cache-Control', 'private, no-store').json({ success: true, data: { remaining: Math.max(0, studentTestimonialLimit - count) } });
+});
+
+let slotIndex;
+async function submitStudentTestimonial(data) {
+  // Production disables autoIndex. Ensure concurrent submissions cannot claim the same slot.
+  slotIndex ??= Testimonial.createIndexes().catch(error => { slotIndex = undefined; throw error; });
+  await slotIndex;
+  const existing = await Testimonial.find({ author: data.author }).select('studentSlot').limit(studentTestimonialLimit).lean();
+  const legacyCount = existing.filter(item => !item.studentSlot).length;
+  for (let slot = 1; slot <= studentTestimonialLimit - legacyCount; slot++) {
+    if (existing.some(item => item.studentSlot === slot)) continue;
+    try {
+      return await Testimonial.create({ ...data, studentSlot: slot });
+    } catch (error) {
+      if (error.code !== 11000 || !error.keyPattern?.studentSlot) throw error;
+    }
+  }
+  throw new HttpError(409, 'TESTIMONIAL_LIMIT', 'You have reached the limit of three testimonials.');
+}
+
+websiteRouter.post('/testimonials', authenticateRequest, async (req, res) => {
+  const { content } = z.strictObject({ content: z.string().trim().min(1).max(4000) }).parse(req.body);
+  const user = await User.findById(req.user.id).select('firstName lastName').lean();
+  if (!user) throw new HttpError(401, 'UNAUTHENTICATED', 'Authentication is required');
+  const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
+  const data = { author: req.user.id, name, content };
+  const item = req.user.role === 'student' ? await submitStudentTestimonial(data) : await Testimonial.create(data);
+  res.status(201).json({ success: true, data: { status: item.status } });
+});
+
+websiteRouter.get('/admin/testimonials', authenticateRequest, admin, async (req, res) => {
+  const data = await Testimonial.find().sort({ createdAt: -1 }).lean();
+  res.set('Cache-Control', 'private, no-store').json({ success: true, data });
+});
+
+websiteRouter.patch('/admin/testimonials/:id/approve', authenticateRequest, admin, async (req, res) => {
+  const item = await Testimonial.findOneAndUpdate({ _id: objectIdSchema.parse(req.params.id), status: 'pending' },
+    { status: 'approved', approvedAt: new Date() }, { returnDocument: 'after' });
+  if (!item) throw new HttpError(404, 'TESTIMONIAL_NOT_FOUND', 'Pending testimonial not found');
+  res.json({ success: true, data: item });
+});
+
+websiteRouter.delete('/admin/testimonials/:id', authenticateRequest, admin, async (req, res) => {
+  const item = await Testimonial.findByIdAndDelete(objectIdSchema.parse(req.params.id));
+  if (!item) throw new HttpError(404, 'TESTIMONIAL_NOT_FOUND', 'Testimonial not found');
+  res.json({ success: true, data: { deleted: true } });
+});
+
 websiteRouter.use('/admin/website-content', authenticateRequest);
 websiteRouter.get('/admin/website-content/:section', admin, async (req, res, next) => {
   try {

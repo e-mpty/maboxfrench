@@ -1,3 +1,7 @@
+import { authenticateRequest } from '../middleware/authenticate.js';
+import { Resource } from '../models/learning.js';
+import { WebsiteContent } from '../models/website.js';
+import { HttpError } from '../utils/http-error.js';
 import { Router } from 'express';
 import { createReadStream } from 'node:fs';
 import { getPrivateFileInfo, verifyPrivateFileToken } from '../storage/local-files.js';
@@ -29,8 +33,19 @@ function encodedFilename(name) {
 }
 
 privateFilesRouter.get('/:token', async (req, res, next) => {
+  const file = verifyPrivateFileToken(req.params.token);
+  res.locals.file = file;
+  // Previously issued resource links lack an owner. Require a fresh link for these.
+  if (file.resourceUser === undefined && (
+    await WebsiteContent.exists({ 'sections.resources.storageKey': file.key }) ||
+    await Resource.exists({ 'file.storageKey': file.key })
+  )) throw new HttpError(404, 'FILE_NOT_FOUND', 'File not found');
+  if (file.resourceUser) return authenticateRequest(req, res, next);
+  next();
+}, async (req, res, next) => {
   try {
-    const file = verifyPrivateFileToken(req.params.token);
+    const file = res.locals.file;
+    if (file.resourceUser && file.resourceUser !== req.user.id) throw new HttpError(403, 'FORBIDDEN', 'Access denied');
     const { filePath, size } = await getPrivateFileInfo(file.key);
     const range = byteRange(req.get('range'), size);
     if (range === false) {

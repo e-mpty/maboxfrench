@@ -1,7 +1,9 @@
 ﻿import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, Outlet, ScrollRestoration, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, Outlet, ScrollRestoration, useLocation, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
-import { api, apiUrl, getSession, subscribeSession } from './api'
+import { useAuthReady, useSession } from './Account'
+import { useData } from './dashboard/shared'
+import { api, downloadResource, apiUrl, getSession, subscribeSession } from './api'
 import { useSyncExternalStore } from 'react'
 import { DateTimePicker } from './DateTimePicker'
 import { observeLocalization, setLanguage, tr, useLanguage } from './localization'
@@ -187,18 +189,18 @@ export function Shell() {
   return <MotionConfig reducedMotion="user">
     <a className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-canvas focus:p-3" href="#main">{examRoom ? 'Passer au contenu' : tr('Skip to content', language)}</a>
     <header className="sticky top-0 z-40 bg-canvas text-ink print:static"><div className={width}><div className="relative flex min-h-12 flex-wrap items-center justify-between gap-x-2 border-b border-line pb-1 pt-2">
-      <Link to="/" className="order-1 flex min-h-11 w-[142px] max-w-full min-w-0 shrink-0 items-center" aria-label="Mabox French home"><Asset file={light ? '5577fc69cd033790.svg' : a.Maboxfrench11} alt="Mabox French" className="h-[27px] w-full object-contain object-left" /></Link>
+      <Link to="/" className="order-1 flex min-h-11 w-[30vw] max-w-[142px] sm:w-[142px] min-w-0 shrink-0 items-center" aria-label="Mabox French home"><Asset file={light ? '5577fc69cd033790.svg' : a.Maboxfrench11} alt="Mabox French" className="h-[27px] w-full object-contain object-left" /></Link>
       {sectionTitle && !examRoom ? <p aria-live="polite" className="order-3 w-full truncate px-2 text-center text-sm text-muted md:absolute md:left-1/2 md:top-1/2 md:order-none md:w-auto md:max-w-[40%] md:-translate-x-1/2 md:-translate-y-1/2">{tr(sectionTitle, language)}</p> : <div className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 md:block"><SiteNav links={desktopLinks} active={active} home={home} /></div>}
-      <div className="order-2 ml-auto flex items-center justify-end gap-1">
-        {!examRoom && <div role="group" aria-label={tr('Language', language)} className="flex items-center text-xs font-bold"><button type="button" aria-pressed={language === 'fr'} onClick={() => setLanguage('fr')} className={`min-h-11 px-1.5 ${language === 'fr' ? 'text-highlight' : 'text-muted hover:text-ink'}`}>FR</button><span aria-hidden="true" className="text-muted">|</span><button type="button" aria-pressed={language === 'en'} onClick={() => setLanguage('en')} className={`min-h-11 px-1.5 ${language === 'en' ? 'text-highlight' : 'text-muted hover:text-ink'}`}>EN</button></div>}
-        <button type="button" role="switch" aria-checked={light} aria-label={examRoom ? (light ? 'Mode sombre' : 'Mode clair') : tr('Light mode', language)} onClick={toggle} className="flex min-h-11 min-w-11 items-center justify-center gap-2 px-1 hover:text-highlight">
+      <div className="order-2 ml-auto flex min-w-0 flex-1 items-center justify-end gap-1 md:max-w-[30%]">
+        {!examRoom && <div role="group" aria-label={tr('Language', language)} className="flex shrink-0 items-center text-xs font-bold"><button type="button" aria-pressed={language === 'fr'} onClick={() => setLanguage('fr')} className={`min-h-11 px-1.5 ${language === 'fr' ? 'text-highlight' : 'text-muted hover:text-ink'}`}>FR</button><span aria-hidden="true" className="text-muted">|</span><button type="button" aria-pressed={language === 'en'} onClick={() => setLanguage('en')} className={`min-h-11 px-1.5 ${language === 'en' ? 'text-highlight' : 'text-muted hover:text-ink'}`}>EN</button></div>}
+        <button type="button" role="switch" aria-checked={light} aria-label={examRoom ? (light ? 'Mode sombre' : 'Mode clair') : tr('Light mode', language)} onClick={toggle} className="hidden shrink-0 md:flex min-h-11 min-w-11 items-center justify-center gap-2 px-1 hover:text-highlight">
           <span aria-hidden="true" className="relative grid size-6 shrink-0 place-items-center">
             <NavGlyph file={a.LucideMoon} className={`absolute inset-0 motion-safe:transition-[opacity,rotate,scale] motion-safe:duration-300 motion-safe:ease-out ${light ? 'opacity-0 motion-safe:-rotate-45 motion-safe:scale-75' : 'opacity-100'}`} />
             <NavGlyph file="db78a63d6e1674a0.svg" className={`absolute inset-0 motion-safe:transition-[opacity,rotate,scale] motion-safe:duration-300 motion-safe:ease-out ${light ? 'opacity-100' : 'opacity-0 motion-safe:rotate-45 motion-safe:scale-75'}`} />
           </span>
           <span aria-hidden="true" className={`flex w-7 border border-current p-1 ${light ? 'justify-end' : 'justify-start'}`}><span className="size-2 bg-current" /></span>
         </button>
-        <Link to={session ? `/${session.role}` : '/login'} aria-label={session ? accountName || `${session.role} dashboard` : 'Login'} className="flex min-h-11 min-w-11 items-center justify-center gap-1 px-1 hover:text-highlight sm:gap-2"><span className={session ? 'max-w-28 truncate text-xs sm:max-w-40 sm:text-sm' : ''}>{session ? accountName || 'Dashboard' : 'Login'}</span><NavGlyph file={light ? '1474cd674f1f6057.svg' : a.LucideUserRound} /></Link>
+        <Link to={session ? `/${session.role}` : '/login'} aria-label={session ? accountName || `${session.role} dashboard` : 'Login'} className="flex min-h-11 min-w-0 items-center justify-end gap-1 px-1 hover:text-highlight sm:gap-2 [&>svg]:shrink-0 [&>img]:shrink-0"><span className={session ? 'min-w-0 truncate text-xs sm:text-sm' : ''}>{session ? accountName || 'Dashboard' : 'Login'}</span><NavGlyph file={light ? '1474cd674f1f6057.svg' : a.LucideUserRound} /></Link>
       </div>
     </div></div></header>
     <AnimatePresence>
@@ -257,10 +259,81 @@ function activeWorkspaceTitle(pathname: string) {
   const accountLabels: Record<string, string> = { students: 'Students', teachers: 'Teachers', admins: 'Admins', admissions: 'Admissions', batches: 'Batches', enrollments: 'Enrollment' }
   if (section in accountLabels) return `Accounts / ${accountLabels[section]}`
   const labels: Record<string, string> = {
-    syllabus: 'Learning / Syllabus', resources: 'Learning / Resources', templates: 'Exams / Exam templates', papers: 'Exams / Question papers',
+    'testimonial-review': 'Testimonial submissions', syllabus: 'Learning / Syllabus', resources: 'Learning / Resources', templates: 'Exams / Exam templates', papers: 'Exams / Question papers',
     sessions: 'Exams / Exam sessions', attempts: 'Exams / Exam attempts', results: 'Exams / Exam results', finance: 'Operations / Finance', audit: 'Operations / Audit log',
   }
   return labels[section] ?? 'Dashboard'
+}
+
+function TestimonialForm() {
+  const fr = useLanguage() === 'fr'
+  const [state, setState] = useState<'idle' | 'busy' | 'sent' | 'invalid' | 'error'>('idle')
+  const student = useSession()?.role === 'student'
+  const [remaining, setRemaining] = useState<number>()
+  useEffect(() => {
+    if (!student || state === 'busy' || state === 'invalid') return
+    let active = true
+    api<{ remaining: number }>('/testimonials/remaining').then(result => {
+      if (active) setRemaining(result.remaining)
+    }).catch(() => { /* Submission still enforces the limit. */ })
+    return () => { active = false }
+  }, [student, state])
+  const full = student && remaining === 0
+  const reduced = useReducedMotion()
+  useEffect(() => {
+    if (state === 'idle' || state === 'busy') return
+    const timer = window.setTimeout(() => setState('idle'), 30_000)
+    return () => window.clearTimeout(timer)
+  }, [state])
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const content = String(new FormData(form).get('content') ?? '').trim()
+    if (!content || content.length > 4000) return setState('invalid')
+    if (state === 'busy' || full) return
+    setState('busy')
+    try {
+      await api('/testimonials', 'POST', { content })
+      form.reset()
+      setState('sent')
+    } catch { setState('error') }
+  }
+  const submitLabel = fr ? 'Envoyer mon témoignage' : 'Submit testimonial'
+  return <form className="grid max-w-sm gap-1.5 pt-1" onSubmit={submit}>
+    <div className="flex flex-wrap items-center justify-between gap-1">
+      <h2 className="text-base text-accent">{fr ? 'Partagez votre expérience' : 'Share your experience'}</h2>
+      {student && remaining !== undefined && <span className="text-xs text-muted">{fr ? 'Restants' : 'Remaining'}: {remaining}/3</span>}
+    </div>
+    <div className="flex items-start gap-1.5">
+      <textarea name="content" aria-label={fr ? 'Votre témoignage' : 'Your testimonial'} placeholder={fr ? 'Votre témoignage' : 'Your testimonial'}
+        className={field + ' resize-y'} rows={1} maxLength={4000} required disabled={full} readOnly={state === 'busy'} onChange={() => setState('idle')} />
+      <button className="grid size-11 shrink-0 place-items-center bg-accent text-on-accent hover:bg-accent-hover disabled:opacity-60" aria-label={submitLabel} title={submitLabel} disabled={full || state === 'busy'}>
+        <Icon name="send-plane-line" />
+      </button>
+    </div>
+    <p className="text-xs text-muted">{fr ? 'Votre nom et votre avis seront publics après validation.' : 'Your name and review will be public after approval.'}</p>
+    <div role="status" className="text-sm empty:hidden">
+      {state === 'busy' && <Loading />}
+      {full && state !== 'sent' && <p>{fr ? 'Limite de trois témoignages atteinte.' : 'You have reached the three-testimonial limit.'}</p>}
+      <AnimatePresence initial={false}>
+        {state !== 'idle' && state !== 'busy' && (!full || state === 'sent') && <motion.div key={state}
+          initial={{ opacity: 0, y: reduced ? 0 : 5 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: reduced ? 0 : -3, transition: { duration: reduced ? 0 : 0.16 } }}
+          transition={{ duration: reduced ? 0 : 0.24, ease: 'easeOut' }}
+          className={state === 'sent'
+            ? 'flex items-start gap-2 border-l-2 border-success bg-success/10 px-3 py-2 text-success [html[data-theme=mabox-light]_&]:text-emerald-800'
+            : 'flex items-start gap-2 border-l-2 border-danger bg-raised px-3 py-2 text-ink'}>
+          <Icon name={state === 'sent' ? 'checkbox-circle-line' : 'error-warning-line'} />
+          <span>{state === 'sent'
+            ? (fr ? 'Témoignage envoyé, en attente de validation par un administrateur.' : 'Testimonial submitted and awaiting administrator approval.')
+            : state === 'invalid'
+              ? (fr ? 'Saisissez un témoignage de 1 à 4 000 caractères.' : 'Enter a testimonial of 1 to 4,000 characters.')
+              : (fr ? 'Échec de l’envoi. Veuillez réessayer.' : 'Submission failed. Please try again.')}</span>
+        </motion.div>}
+      </AnimatePresence>
+    </div>
+  </form>
 }
 
 function Footer({ light, compact, width, home }: { light: boolean; compact: boolean; width: string; home: boolean }) {
@@ -278,11 +351,12 @@ function Footer({ light, compact, width, home }: { light: boolean; compact: bool
   }, [])
   const { data: content } = useWebsiteContent()
   const language = useLanguage()
+  const session = useSession()
   const socials = content.social ?? []
   const contacts = content.contacts ?? []
   return <footer className={`${width} pb-4 pt-3 print:hidden`}>{!compact && <div className={`grid gap-x-8 gap-y-7 border-t border-line px-4 py-5 md:grid-cols-[1.1fr_1fr] xl:grid-cols-[1.35fr_1fr_.75fr] ${home ? 'md:max-lg:grid-cols-[minmax(0,1.34fr)_minmax(0,1fr)] md:max-lg:pt-3' : ''}`}>
-    <div className="min-w-0 space-y-2 text-subtle md:row-span-2 xl:row-span-1"><Link to="/" className="inline-flex min-h-11 items-center"><Asset file={light ? '0ee5f5968be01bce.svg' : a.Maboxfrench111} alt="Mabox French" /></Link><p>{language === 'fr' ? 'Apprenez le français en travaillant ou en étudiant' : 'Learn French while doing your job or your studies'}</p>{socials.length > 0 && <nav className="flex flex-wrap gap-2" aria-label="Mabox French social channels">{socials.map((item, index) => <a key={String(item._id ?? index)} className="grid size-11 place-items-center bg-accent text-on-accent hover:bg-accent-hover" aria-label={String(item.platform)} href={String(item.url)} target="_blank" rel="noopener noreferrer"><Icon name={socialIconName(item.icon)} /></a>)}</nav>}</div>
-    {contacts.length > 0 && <div className="grid content-start text-subtle"><h2 className="text-2xl text-accent">{language === 'fr' ? 'Contact' : 'Contact'}</h2><p className="max-w-xs text-sm text-muted">{language === 'fr' ? 'Pour toute question sur les cours, les abonnements ou les examens, contactez-nous.' : 'For help with classes, subscriptions, or exams, contact us.'}</p>{contacts.map((item, index) => { const value = String(item.value ?? ''); const type = String(item.type ?? ''); const label = localized(item, 'label', language); return <a key={String(item._id ?? index)} className="flex min-h-11 items-center gap-2 hover:text-highlight" href={type === 'email' ? `mailto:${value}` : `tel:${value.replace(/[^+\d]/g, '')}`}>{type === 'email' ? <Asset file={light ? '9a23b8409db8d6a1.svg' : a.LucideMail1} className="size-5" /> : <span className="grid size-5 place-items-center"><Icon name="phone-line" /></span>}{label && <span>{label}:</span>}{value}</a> })}<p className="flex min-h-11 items-center gap-2"><Icon name="time-line" />Mon/Sat - 10AM/7PM</p></div>}
+    <div className="min-w-0 space-y-2 text-subtle md:row-span-2 xl:row-span-1"><Link to="/" className="inline-flex min-h-11 items-center"><Asset file={light ? '0ee5f5968be01bce.svg' : a.Maboxfrench111} alt="Mabox French" /></Link><p>{language === 'fr' ? 'Apprenez le français en travaillant ou en étudiant' : 'Learn French while doing your job or your studies'}</p>{socials.length > 0 && <nav className="flex flex-wrap gap-2" aria-label="Mabox French social channels">{socials.map((item, index) => <a key={String(item._id ?? index)} className="grid size-11 place-items-center bg-accent text-on-accent hover:bg-accent-hover" aria-label={String(item.platform)} href={String(item.url)} target="_blank" rel="noopener noreferrer"><Icon name={socialIconName(item.icon)} /></a>)}</nav>}{session && !session.mustChangePassword && <TestimonialForm />}</div>
+    {contacts.length > 0 && <div className="grid content-start text-subtle"><h2 className="text-2xl text-accent">{language === 'fr' ? 'Contact' : 'Contact'}</h2><p className="max-w-xs text-sm text-muted">{language === 'fr' ? 'Pour toute question sur les cours, les abonnements ou les examens, contactez-nous.' : 'For help with classes, subscriptions, or exams, contact us.'}</p>{contacts.map((item, index) => { const value = String(item.value ?? ''); const type = String(item.type ?? ''); const label = localized(item, 'label', language); return <a key={String(item._id ?? index)} className="flex min-h-11 items-center gap-2 hover:text-highlight" href={type === 'email' ? `mailto:${value}` : `tel:${value.replace(/[^+\d]/g, '')}`}><Icon name={type === 'email' ? 'mail-line' : 'phone-line'} />{label && <span>{label}:</span>}{value}</a> })}<p className="flex min-h-11 items-center gap-2"><Icon name="time-line" />Mon/Sat - 10AM/7PM</p></div>}
     <div className="grid content-start text-subtle"><h2 className="text-2xl text-accent">{language === 'fr' ? 'Liens utiles' : 'Quick links'}</h2><Link to="/about" className="flex min-h-11 items-center hover:text-highlight">{language === 'fr' ? 'À propos' : 'About Us'}</Link><Link to="/resources" className="flex min-h-11 items-center hover:text-highlight">{language === 'fr' ? 'Ressources' : 'Resources'}</Link><Link to="/exams" className="flex min-h-11 items-center hover:text-highlight">{language === 'fr' ? 'Examens' : 'Exams'}</Link><Link to="/privacy" className="flex min-h-11 items-center hover:text-highlight">{language === 'fr' ? 'Politique de confidentialité' : 'Privacy Policy'}</Link></div>
   </div>}<p className="border-t border-line py-3 text-center text-sm text-muted">Copyright © {year} Mabox French. All rights reserved.</p></footer>
 }
@@ -362,11 +436,6 @@ const [welcomeIndex, setWelcomeIndex] = useState(0)
     return () => window.clearTimeout(timer)
   }, [deletingWelcome, reduced, typedWelcome, welcomeEnglish, welcomeText])
 return <main id="main" data-node-id="8002:55" data-tablet-node-id="8413:5133" className="relative isolate overflow-clip">
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-      <span className="absolute left-[-12rem] top-32 size-[28rem] rounded-full bg-accent opacity-[0.07] blur-[100px]" />
-      <span className="absolute right-[-10rem] top-[58rem] size-[30rem] rounded-full bg-highlight opacity-[0.06] blur-[110px]" />
-      <span className="absolute left-[28%] top-[150rem] size-[26rem] rounded-full bg-accent opacity-[0.05] blur-[110px]" />
-    </div>
     <div className={`${homeWidth} space-y-4 md:max-lg:space-y-2.5`}>
       <section className="relative flex flex-col items-center gap-4 overflow-hidden border-b border-line py-5 md:px-2.5 md:max-lg:py-2.5 lg:pb-5 lg:pt-6" aria-label="Mabox French online courses" data-node-id="8006:3">
         <h1>
@@ -448,7 +517,7 @@ return <main id="main" data-node-id="8002:55" data-tablet-node-id="8413:5133" cl
             </blockquote>
           })}
         </div>
-      </motion.section>}      <motion.section {...scrollReveal} id="demo" className="mx-auto max-w-[896px] scroll-mt-5 py-5 md:max-lg:pt-9"><h2 className="mb-6 text-center text-[clamp(1.6rem,4vw,2.25rem)] md:max-lg:text-3xl">Request A Free Demo Class</h2><div className="grid gap-4 lg:grid-cols-[minmax(0,40%)_minmax(0,1fr)] lg:gap-0"><div className="relative mx-auto hidden aspect-[357/659] w-full max-w-[180px] self-start overflow-hidden border border-line bg-canvas lg:block lg:max-w-none" aria-label="Start Demo illustration" role="img"><Art index={6} /></div><AdmissionForm home /></div></motion.section>
+      </motion.section>}      <motion.section {...scrollReveal} id="demo" className="mx-auto max-w-[896px] scroll-mt-5 py-5 md:max-lg:pt-9"><h2 className="mb-6 text-center text-[clamp(1.6rem,4vw,2.25rem)] md:max-lg:text-3xl">Request A Free Demo Class</h2><div className="grid items-center gap-4 lg:grid-cols-[minmax(0,40%)_minmax(0,1fr)] lg:gap-0"><div className="relative mx-auto hidden aspect-[357/659] w-full max-w-[180px] self-center overflow-hidden border border-r-0 border-line bg-canvas lg:block lg:max-w-none" aria-label="Start Demo illustration" role="img"><Art index={6} /></div><AdmissionForm home /></div></motion.section>
     </div>
   </main>
 }
@@ -558,20 +627,42 @@ export function About() {
   </Page>
 }
 
+export function ResourceAccess({ children }: { children: ReactNode }) {
+  const ready = useAuthReady()
+  const session = useSession()
+  const fr = useLanguage() === 'fr'
+  if (!ready) return <Loading />
+  if (session?.mustChangePassword) return <Navigate to="/account/password" replace />
+  if (session) return <>{children}</>
+  return <Page centered title={fr ? 'Accès restreint' : 'Access Restricted'}>
+    <div className="mx-auto grid max-w-xl justify-items-center gap-5 py-8 text-center">
+      <span className="text-4xl text-highlight"><Icon name="lock-line" /></span>
+      <p>{fr ? 'Nous sommes désolés, mais nos ressources pédagogiques sont exclusivement réservées aux élèves inscrits. Inscrivez-vous à l’un de nos cours de français pour accéder à nos supports et ressources pédagogiques.' : "We're sorry, but our learning resources are exclusively available to enrolled students. Please enroll in one of our French courses to gain access to our educational materials and learning resources."}</p>
+      <div className="flex flex-wrap justify-center gap-3"><Link className={primary} to="/#batches">{fr ? 'Voir les cours' : 'View Courses'}</Link><Link className={secondary} to="/login">{fr ? 'Se connecter' : 'Sign In'}</Link></div>
+    </div>
+  </Page>
+}
+
 export function PublicResources() {
-  const { data: content, loading, error } = useWebsiteContent()
+  const { data, loading, error } = useData<WebsiteItem[]>('/website-content/resources')
+  const [failed, setFailed] = useState(false)
   const language = useLanguage()
   const [category, setCategory] = useState('all')
   const [query, setQuery] = useState('')
   const labels: Record<string, string> = language === 'fr' ? { all: 'Toutes les ressources', tests: 'Tests', notes: 'Notes', videos: 'Vidéos', audio: 'Audio', websites: 'Sites recommandés', books: 'Livres recommandés' } : { all: 'All resources', tests: 'Tests', notes: 'Notes', videos: 'Videos', audio: 'Audio', websites: 'Recommended websites', books: 'Recommended books' }
-  const items = (content.resources ?? []).filter(item => (category === 'all' || item.category === category) && `${localized(item, 'title', language)} ${localized(item, 'description', language)} ${item.category ?? ''}`.toLowerCase().includes(query.toLowerCase()))
-  const openResource = (item: WebsiteItem) => String(item.url ?? '')
+  const items = (data ?? []).filter(item => (category === 'all' || item.category === category) && `${localized(item, 'title', language)} ${localized(item, 'description', language)} ${item.category ?? ''}`.toLowerCase().includes(query.toLowerCase()))
+  async function download(item: WebsiteItem) {
+    setFailed(false)
+    try { await downloadResource('/website-content/resources/' + item._id + '/download') }
+    catch { setFailed(true) }
+  }
   return <Page centered title={language === 'fr' ? 'Ressources' : 'Resources'} intro={language === 'fr' ? 'Parcourez les ressources publiées par Mabox French.' : 'Browse resources published by Mabox French.'}>
     <div className="grid gap-4 md:grid-cols-[220px_minmax(0,1fr)]">
       <nav aria-label={language === 'fr' ? 'Catégories de ressources' : 'Resource categories'} className="grid content-start gap-1">{Object.entries(labels).map(([key, label]) => <button key={key} type="button" aria-pressed={category === key} onClick={() => setCategory(key)} className={`min-h-11 border px-3 text-left ${category === key ? 'border-accent bg-raised text-highlight' : 'border-line hover:bg-raised'}`}>{label}</button>)}</nav>
       <section className="grid content-start gap-3"><label className="grid gap-1 text-sm">{language === 'fr' ? 'Rechercher' : 'Search'}<input className={field} value={query} onChange={event => setQuery(event.target.value)} /></label>
         {loading && <Loading />}<Notice error={error} />
-        {items.map((item, index) => <article key={String(item._id ?? index)} className={`${panel} content-arrive grid gap-2 p-4`}>{typeof item.thumbnailUrl === 'string' && item.thumbnailUrl && <img src={item.thumbnailUrl} alt="" className="max-h-48 w-full object-cover" />}<div className="flex items-start justify-between gap-3"><h2 className="text-xl">{localized(item, 'title', language)}</h2><span className="shrink-0 text-xs text-muted">{labels[String(item.category)] ?? item.category}</span></div><p className="text-sm text-muted">{localized(item, 'description', language)}</p><a className={`${secondary} justify-self-start`} href={openResource(item)} target="_blank" rel="noopener noreferrer">{language === 'fr' ? 'Ouvrir la ressource' : 'Open resource'}</a></article>)}
+        {failed && <Notice error={language === 'fr' ? 'Téléchargement impossible.' : 'Download failed.'} />}
+        {items.map((item, index) => <article key={String(item._id ?? index)} className={`${panel} content-arrive grid gap-2 p-4`}>{typeof item.thumbnailUrl === 'string' && item.thumbnailUrl && <img src={item.thumbnailUrl} alt="" className="max-h-48 w-full object-cover" />}<div className="flex items-start justify-between gap-3"><h2 className="text-xl">{localized(item, 'title', language)}</h2><span className="shrink-0 text-xs text-muted">{labels[String(item.category)] ?? item.category}</span></div><p className="text-sm text-muted">{localized(item, 'description', language)}</p>{item.source === 'upload' ? <button className={secondary + ' justify-self-start'} onClick={() => download(item)}>{language === 'fr' ? 'Télécharger' : 'Download'}</button> : <a className={secondary + ' justify-self-start'} href={String(item.url)} target="_blank" rel="noopener noreferrer">{language === 'fr' ? 'Ouvrir la ressource' : 'Open resource'}</a>}</article>)}
         {!loading && !error && !items.length && <p className={`${panel} p-5 text-muted`}>{language === 'fr' ? 'Aucune ressource publiée ne correspond à votre recherche.' : 'No published resources match your search.'}</p>}
       </section>
     </div>

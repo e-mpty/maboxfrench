@@ -1,5 +1,12 @@
 const operations = [
   ['get','/admin/exam-assistance/usage','Exams','Monthly exam assistance usage and budget',true,false,'admin'],
+  ['get','/testimonials/remaining','Website','Remaining student testimonial submissions',true,false,'student'],
+  ['post','/testimonials','Website','Submit a testimonial for approval',true,true],
+  ['get','/admin/testimonials','Website','List submitted testimonials',true,false,'admin'],
+  ['patch','/admin/testimonials/{id}/approve','Website','Approve a pending testimonial',true,false,'admin'],
+  ['delete','/admin/testimonials/{id}','Website','Permanently reject a testimonial',true,false,'admin'],
+  ['get','/website-content/resources','Website','List visible learning resources',true,false],
+  ['get','/website-content/resources/{id}/download','Website','Get an account-bound download URL',true,false],
   ['post','/admin/exam-assistance/preview','Exams','Preview an editable EE or CE paper',true,true,'admin'],
   ['post','/admin/exam-assistance/papers','Exams','Create an EE or CE draft from an active template',true,true,'admin'],
   ['post','/admin/exam-attempts/{attemptId}/writing-review','Exams','Suggest EE feedback and mark without grading',true,true,'admin'],
@@ -85,6 +92,7 @@ const operations = [
 
 const response = description => ({ description, content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiEnvelope' } } } });
 const requestSchemas = {
+  '/testimonials': 'SubmitTestimonial',
   '/admin/exam-assistance/preview': 'PaperPreview',
   '/admin/exam-assistance/papers': 'GeneratePracticePaper',
   '/admin/exam-attempts/{attemptId}/writing-review': 'WritingReview',
@@ -170,6 +178,7 @@ export const openapi = {
     ScheduleExamRequest: { type: 'object', required: ['timezone', 'accessOpensAt', 'totalDurationMinutes'], properties: { timezone: { type: 'string' }, accessOpensAt: { type: 'string', format: 'date-time' }, totalDurationMinutes: { type: 'integer', minimum: 1, description: 'Includes breaks. The server adds this many minutes to the start to calculate the end.' }, breakMinutes: { type: 'integer', minimum: 0 } } },
     EnterExamRequest: { type: 'object', required: ['code'], properties: { code: { type: 'string', minLength: 16 } } },
     SaveAnswerRequest: { type: 'object', required: ['subjectCode', 'questionId', 'response'], properties: { subjectCode: { enum: ['GRAMMAIRE', 'EE', 'EO', 'CE', 'CO'] }, questionId: { type: 'string' }, response: {} } },
+    SubmitTestimonial: { type: 'object', additionalProperties: false, required: ['content'], properties: { content: { type: 'string', minLength: 1, maxLength: 4000 } } },
     PaperPreview: { type: 'object', additionalProperties: false, required: ['program','subject','testNumber'], properties: {
       program: { enum: ['B1','B2','TCF Canada','TEF Canada'] }, subject: { enum: ['EE','CE'] }, testNumber: { enum: [1,2] },
       difficulty: { enum: ['A1','A2','B1','B2','C1','C2'], description: 'Required for CE' }, prompt: { type: 'string', maxLength: 1200 }

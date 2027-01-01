@@ -107,3 +107,16 @@ export async function api<T>(path: string, method = 'GET', data?: unknown, publi
     throw new Error(message(error))
   }
 }
+
+export async function downloadResource(path: string) {
+  const { url } = await api<{ url: string }>(path)
+  const token = getSession()?.accessToken
+  if (!token || !/^private-files\/[A-Za-z0-9_.-]+$/.test(url)) throw new Error('Invalid download link.')
+  const response = await http.get<Blob>(url, { responseType: 'blob', timeout: 0, headers: { Authorization: 'Bearer ' + token } })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(response.data)
+  const encoded = response.headers['content-disposition']?.match(/filename\*=UTF-8''(.+)/i)?.[1]
+  link.download = encoded ? decodeURIComponent(encoded) : 'download'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+}

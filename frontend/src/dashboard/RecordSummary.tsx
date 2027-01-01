@@ -24,6 +24,7 @@ const fields: Record<string, string[]> = {
   'website-pricing': ['audienceEn', 'billingEn', 'featuresEn'],
   'website-social': ['url'],
   'website-contacts': ['type', 'labelEn'],
+  'testimonial-review': ['createdAt'],
   'website-testimonials': ['roleEn', 'textEn'],
   'website-videos': ['source', 'homepageSlot'],
   'website-announcements': ['startsAt', 'expiresAt'],
@@ -39,7 +40,7 @@ export function actionIcon(label: string) {
   if (/^Add to batch|^Assign|^Accept and create/.test(label)) return 'user-add-line'
   if (/^Manage services/.test(label)) return 'list-check-2'
   if (/^Reject|^Cancel/.test(label)) return 'close-circle-line'
-  if (/^Activate|^Accept|^Confirm/.test(label)) return 'checkbox-circle-line'
+  if (/^Approve testimonial|^Activate|^Accept|^Confirm/.test(label)) return 'checkbox-circle-line'
   if (/^Publish/.test(label)) return 'send-plane-line'
   if (/^Create new version/.test(label)) return 'file-copy-line'
   if (/^Generate/.test(label)) return 'key-line'
