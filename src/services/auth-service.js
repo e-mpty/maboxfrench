@@ -16,8 +16,8 @@ export async function authenticate(email, password) {
   return issueTokens(user);
 }
 
-export async function issueTokens(user) {
-  const claims = { sub: user.id, role: user.role, ver: user.tokenVersion };
+export async function issueTokens(user, sid = randomUUID()) {
+  const claims = { sid, sub: user.id, role: user.role, ver: user.tokenVersion };
   const jti = randomUUID();
   const refreshToken = jwt.sign({ ...claims, typ: 'refresh', jti }, env.JWT_REFRESH_SECRET, { expiresIn: env.JWT_REFRESH_TTL, issuer: 'maboxfrench-api', audience: 'maboxfrench-client' });
   await RefreshSession.create({ user: user._id, jti, expiresAt: new Date(jwt.decode(refreshToken).exp * 1000) });
@@ -42,7 +42,7 @@ export async function rotateRefreshToken(token) {
   if (!user || user.status !== 'active' || user.tokenVersion !== claims.ver) throw new HttpError(401, 'INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired');
   const session = await RefreshSession.findOneAndUpdate({ jti: claims.jti, user: user._id, revokedAt: null, expiresAt: { $gt: new Date() } }, { $set: { revokedAt: new Date() } }, { new: true });
   if (!session) throw new HttpError(401, 'INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired');
-  return issueTokens(user);
+  return issueTokens(user, claims.sid ?? claims.jti);
 }
 
 export async function requestAdminPasswordReset(email) {

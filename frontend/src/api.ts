@@ -76,15 +76,22 @@ function message(error: unknown) {
   }
   return error.response ? `The Mabox API returned HTTP ${error.response.status}.` : 'Could not reach the Mabox API. Check your connection and try again.'
 }
-export async function api<T>(path: string, method = 'GET', data?: unknown, publicRequest = false): Promise<T> {
+export async function api<T>(path: string, method = 'GET', data?: unknown, publicRequest = false, binary = false): Promise<T> {
   const initial = current
   const initialGeneration = generation
-  const request = async (token?: string) => unpack((await http.request<Envelope<T>>({
-    url: path, method, data, ...(path.startsWith('/admin/exam-assistance/') || path.endsWith('/writing-review') ? { timeout: 115000 } : {}), headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(path.startsWith('/auth/') ? { 'X-Auth-Tab': getAuthTabId() } : {}),
-    },
-  })).data)
+  const request = async (token?: string) => {
+    const response = await http.request<Envelope<T>>({
+      url: path, method, data,
+      ...(binary ? { responseType: 'blob', timeout: 300000 } : {}),
+      ...(data instanceof FormData && path.startsWith('/teaching/') ? { timeout: 300000 } : {}),
+      ...(path.startsWith('/admin/exam-assistance/') || path.endsWith('/writing-review') ? { timeout: 115000 } : {}),
+      headers: {
+        ...(token ? { Authorization: 'Bearer ' + token } : {}),
+        ...(path.startsWith('/auth/') ? { 'X-Auth-Tab': getAuthTabId() } : {}),
+      },
+    })
+    return binary ? response.data as T : unpack(response.data)
+  }
   try {
     return await request(publicRequest ? undefined : initial?.accessToken)
   } catch (error) {

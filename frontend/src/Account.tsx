@@ -1,7 +1,8 @@
 import { useState, useSyncExternalStore, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, getSession, isAuthReady, setSession, subscribeSession, type Role, type Session } from './api'
-import { Loading, Asset, Icon, Label, Notice, contentWidth, field, primary } from './ui'
+import { PasswordField } from './PasswordField'
+import { Loading, Asset, Label, Notice, contentWidth, field, primary } from './ui'
 
 export const useSession = () => useSyncExternalStore(subscribeSession, getSession)
 export const useAuthReady = () => useSyncExternalStore(subscribeSession, isAuthReady)
@@ -21,7 +22,6 @@ export function AccountForm({ mode }: { mode: 'login' | 'forgot-password' | 'res
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const location = useLocation()
@@ -63,8 +63,11 @@ export function AccountForm({ mode }: { mode: 'login' | 'forgot-password' | 'res
     <form onSubmit={submit} className="grid gap-3">
       <Notice error={error || (reset && !token ? 'Open the reset link from your recovery email.' : '')} success={success || (login ? location.state?.notice : '')} />
       {(login || forgot) && <Label title={login ? 'ID · Email' : 'Email'}><span className="relative block"><Asset file="ef109b46757ebfee.svg" className="pointer-events-none absolute left-2 top-1/2 size-6 -translate-y-1/2" /><input className={`${field} bg-canvas pl-10`} name="email" type="email" placeholder="Enter your email…" required autoComplete="email" maxLength={254} /></span></Label>}
-      {login && <div className="relative"><Label title="Password"><span className="relative block"><Asset file="0457a0d107d0e8c8.svg" className="pointer-events-none absolute left-2 top-1/2 size-6 -translate-y-1/2" /><input className={`${field} bg-canvas pl-10 pr-12`} name="password" type={showPassword ? 'text' : 'password'} placeholder="Enter password…" required autoComplete="current-password" /></span></Label><button type="button" aria-label="Show password" aria-pressed={showPassword} className="absolute bottom-0 right-0 grid size-11 place-items-center text-muted hover:text-ink" onClick={() => setShowPassword(v => !v)}><Icon name={showPassword ? 'eye-off-line' : 'eye-line'} /></button></div>}
-      {!login && !forgot && <>{!reset && <Label title="Current password"><input className={field} name="currentPassword" type="password" required autoComplete="current-password" /></Label>}<Label title="New password (at least 12 characters)"><input className={field} name="newPassword" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /></Label></>}
+      {login && <PasswordField login label="Password" name="password" placeholder="Enter password…" required autoComplete="current-password" />}
+      {!login && !forgot && <>
+        {!reset && <PasswordField label="Current password" name="currentPassword" required autoComplete="current-password" />}
+        <PasswordField label="New password (at least 12 characters)" name="newPassword" required minLength={12} maxLength={128} autoComplete="new-password" />
+      </>}
       <button className={`${primary} text-base font-normal`} disabled={busy || (reset && !token)}>{busy ? 'Please wait…' : login ? 'Sign In' : forgot ? 'Send recovery link' : 'Save new password'}</button>
       {login ? <div className="flex flex-wrap justify-between gap-x-4 text-sm"><Link className="flex min-h-11 items-center text-highlight hover:underline" to="/forgot-password">Forgot password?</Link><Link className="flex min-h-11 items-center text-highlight hover:underline" to="/contact">Request admission</Link></div> : <Link className="flex min-h-11 items-center text-highlight" to={session ? `/${session.role}` : '/login'}>{session ? 'Back to dashboard' : 'Back to login'}</Link>}
     </form>

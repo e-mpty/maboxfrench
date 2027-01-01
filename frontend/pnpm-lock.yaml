@@ -10,13 +10,16 @@ importers:
     dependencies:
       axios:
         specifier: ^1.23.0
-        version: 1.23.0(debug@4.4.3)
+        version: 1.23.0
       daisyui:
         specifier: ^5.8.3
         version: 5.8.3
       date-fns:
         specifier: ^4.4.0
         version: 4.4.0
+      hls.js:
+        specifier: ^1.7.5
+        version: 1.7.5
       motion:
         specifier: ^15.0.3
         version: 15.0.3(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -615,6 +618,9 @@ packages:
     resolution: {integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==}
     engines: {node: '>= 0.4'}
 
+  hls.js@1.7.5:
+    resolution: {integrity: sha512-QeE7+eC4fQ5LoeUbfg86tf6M5Nr9LMPMtRCRN42SsKM7AAKGjNULFFlWfKlNZDtBbFBmwQ8VM/pKIcx7TvNE5g==}
+
   https-proxy-agent@5.0.1:
     resolution: {integrity: sha512-dFcAjpTQFgoLMzC2VwU+C/CbS7uRL0lWmxDITmqm7C+7F0Odmj6s9l6alZc6AELXhrnggM2CeWSXHGOdX2YtwA==}
     engines: {node: '>= 6'}
@@ -1175,9 +1181,9 @@ snapshots:
 
   asynckit@0.4.0: {}
 
-  axios@1.23.0(debug@4.4.3):
+  axios@1.23.0:
     dependencies:
-      follow-redirects: 1.16.3(debug@4.4.3)
+      follow-redirects: 1.16.3
       form-data: 4.0.7
       https-proxy-agent: 5.0.1
     transitivePeerDependencies:
@@ -1241,9 +1247,7 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.7
 
-  follow-redirects@1.16.3(debug@4.4.3):
-    optionalDependencies:
-      debug: 4.4.3
+  follow-redirects@1.16.3: {}
 
   form-data@4.0.7:
     dependencies:
@@ -1297,6 +1301,8 @@ snapshots:
   hasown@2.0.4:
     dependencies:
       function-bind: 1.1.2
+
+  hls.js@1.7.5: {}
 
   https-proxy-agent@5.0.1:
     dependencies:

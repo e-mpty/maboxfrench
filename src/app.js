@@ -1,3 +1,4 @@
+import {teachingRouter} from './routes/teaching.js';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -36,6 +37,7 @@ app.get('/health/ready', (req, res) => {
 app.get('/api/v1', (req, res) => res.json({ success: true, data: { name: 'Mabox French Institute API', version: '1.0.0' } }));
 app.get('/api/openapi.json', (req, res) => res.json(openapi));
 
+app.use('/api/v1/teaching', teachingRouter);
 app.use('/api/v1/private-files', privateFilesRouter);
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1', websiteRouter);

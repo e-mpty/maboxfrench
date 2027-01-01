@@ -26,3 +26,6 @@ module.exports = {
     },
   }],
 }
+
+const api = module.exports.apps[0]
+module.exports.apps.push({ ...api, name: 'maboxfrench-teaching', script: 'src/teaching-worker.js', out_file: path.join(sharedRoot,'logs/teaching-out.log'), error_file: path.join(sharedRoot,'logs/teaching-error.log') })

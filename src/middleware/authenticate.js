@@ -14,6 +14,8 @@ export async function authenticateRequest(req, res, next) {
     const user = await User.findById(claims.sub).select('+tokenVersion');
     if (!user || user.status !== 'active' || user.tokenVersion !== claims.ver) throw new HttpError(401, 'UNAUTHENTICATED', 'Authentication is no longer valid');
     if (user.mustChangePassword && !req.path.endsWith('/change-password') && !req.path.endsWith('/logout')) throw new HttpError(403, 'PASSWORD_CHANGE_REQUIRED', 'Change the initial password before using the API');
+    req.loginSession = claims.sid ?? claims.jti;
+    req.identity = { firstName: user.firstName, lastName: user.lastName, email: user.email };
     req.user = { id: user.id, role: user.role, mustChangePassword: user.mustChangePassword };
     next();
   } catch (err) {

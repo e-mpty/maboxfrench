@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { WritingReview } from './dashboard/ExamAssistance'
 ﻿import { useEffect, useState, type FormEvent } from 'react'
 import { useRef } from 'react'
@@ -14,6 +15,7 @@ import { Editor, createActions, rowActions, type Action } from './dashboard/Edit
 import { Download, PaymentBillDownload, PaymentBillUpload, StudentLibrary, StudentOverview, currencyValue } from './dashboard/StudentDashboard'
 export { StudentResult } from './dashboard/StudentDashboard'
 export { display, human, useData } from './dashboard/shared'
+const Teaching = lazy(() => import('./dashboard/Teaching'))
 const workspaces = {
   student: [
     ['overview', 'Overview', '/student/dashboard', 'dashboard-line'],
@@ -28,6 +30,7 @@ const workspaces = {
   ],
   teacher: [
     ['overview', 'Overview', '/teacher/dashboard', 'dashboard-line'],
+    ['teaching', 'Teaching Resources', '/teaching', 'book-open-line'],
     ['students', 'My students', '/teacher/students', 'team-line'],
     ['attempts', 'Exam attempts', '/teacher/exam-attempts', 'task-line'],
     ['resources', 'Resources', '/teacher/resources', 'folder-line'],
@@ -35,6 +38,7 @@ const workspaces = {
   ],
   admin: [
     ['overview', 'Overview', '/admin/dashboard', 'dashboard-line'],
+    ['teaching', 'Teaching Resources', '/teaching', 'book-open-line'],
     ['students', 'Students', '/users', 'team-line'],
     ['teachers', 'Teachers', '/users', 'user-star-line'],
     ['admins', 'Admins', '/users', 'shield-user-line'],
@@ -99,7 +103,7 @@ function Overview({ data, role }: { data: Item; role: Role }) {
 const menuGroups: Record<Role, { title: string; icon: string; keys: string[] }[]> = {
   admin: [
     { title: 'Accounts', icon: 'team-line', keys: ['students', 'teachers', 'admins', 'admissions', 'batches', 'enrollments'] },
-    { title: 'Learning', icon: 'book-open-line', keys: ['syllabus', 'resources'] },
+    { title: 'Learning', icon: 'book-open-line', keys: ['teaching', 'syllabus', 'resources'] },
     { title: 'Exams', icon: 'file-list-3-line', keys: ['templates', 'papers', 'sessions', 'attempts', 'results'] },
     { title: 'Operations', icon: 'settings-3-line', keys: ['finance', 'audit'] },
     { title: 'Website Management', icon: 'global-line', keys: ['website-pricing', 'website-social', 'website-contacts', 'testimonial-review', 'website-testimonials', 'website-videos', 'website-announcements', 'website-resources'] },
@@ -112,7 +116,7 @@ const menuGroups: Record<Role, { title: string; icon: string; keys: string[] }[]
   teacher: [
     { title: 'Classes', icon: 'team-line', keys: ['students'] },
     { title: 'Exams', icon: 'file-list-3-line', keys: ['attempts'] },
-    { title: 'Learning', icon: 'book-open-line', keys: ['resources', 'syllabus'] },
+    { title: 'Learning', icon: 'book-open-line', keys: ['teaching', 'resources', 'syllabus'] },
   ],
 }
 
@@ -157,7 +161,7 @@ export function Workspace({ role }: { role: Role }) {
         </nav>
         <div className="mt-auto grid gap-2 border-t border-line pt-2">{(role === 'admin' || session?.mustChangePassword) && <Link to="/account/password" className={secondary}>Change password</Link>}<button className={danger} onClick={async () => { try { await api('/auth/logout', 'POST') } catch (e) { setLogoutError((e as Error).message); return } setSession(null); navigate('/login', { replace: true }) }}><span className="grid size-6 shrink-0 place-items-center"><Icon name="logout-box-r-line" /></span>Log out</button><Notice error={logoutError} /></div>
       </aside>
-      <div className={`min-w-0 ${studentWorkspace ? 'mt-6 border border-line' : adminWorkspace ? 'p-3 md:p-4 lg:min-h-0 lg:overflow-y-auto' : 'p-3 md:p-4'}`}>{adminWorkspace && ['overview', 'dashboard'].includes(section) && <GlobalSearch />}{studentOverview ? <StudentOverview /> : studentLibrary ? <StudentLibrary /> : selected ? <div className={studentWorkspace ? 'p-3 md:p-4' : ''}><Collection key={`${role}:${section}`} role={role} section={section} title={selected[1]} endpoint={selected[2]} /></div> : <p>No workspace section matches this address.</p>}</div>
+      <div className={`min-w-0 ${studentWorkspace ? 'mt-6 border border-line' : adminWorkspace ? 'p-3 md:p-4 lg:min-h-0 lg:overflow-y-auto' : 'p-3 md:p-4'}`}>{adminWorkspace && ['overview', 'dashboard'].includes(section) && <GlobalSearch />}{section === 'teaching' && role !== 'student' ? <Suspense fallback={<Loading />}><Teaching admin={adminWorkspace} /></Suspense> : studentOverview ? <StudentOverview /> : studentLibrary ? <StudentLibrary /> : selected ? <div className={studentWorkspace ? 'p-3 md:p-4' : ''}><Collection key={`${role}:${section}`} role={role} section={section} title={selected[1]} endpoint={selected[2]} /></div> : <p>No workspace section matches this address.</p>}</div>
     </div>
   </main>
 }
@@ -237,6 +241,7 @@ function Collection({ role, section, title, endpoint }: { role: Role; section: s
       <ul aria-label={title} className={`${panel} min-w-0 divide-y divide-line`}>
         {records.map((item, i) => {
           const actions = role === 'admin' || (role === 'teacher' && section === 'attempts') ? rowActions(collectionSection, item, role) : []
+          const detailsOpen = section === 'attempts' && expanded ? idOf(expanded) === idOf(item) : expanded === item
           const studentResult = role === 'student' && section === 'results'
           const record = role === 'student' && section === 'finance' && item.type === 'revenue' ? { ...item, type: 'stipend' } : item
           const buttonStyle = 'grid size-11 shrink-0 place-items-center border border-transparent text-muted hover:border-control-line hover:bg-raised hover:text-highlight disabled:opacity-40 motion-safe:transition-colors'
@@ -245,9 +250,9 @@ function Collection({ role, section, title, endpoint }: { role: Role; section: s
               <RecordSummary section={section} item={record} icon={icon} />
               <div className="flex flex-wrap items-center" role="group" aria-label={titleOf(item)}>
                 {studentResult ? <Link className={secondary} to={`/student/results/${idOf(item)}`}>View result</Link> :
-                  <button className={buttonStyle} aria-label={tr('View details', language)} title={tr('View details', language)} aria-expanded={expanded === item}
-                    onClick={() => setExpanded(expanded === item ? undefined : item)}>
-                    <Icon name={expanded === item ? 'eye-off-line' : 'eye-line'} />
+                  <button className={buttonStyle} aria-label={tr('View details', language)} title={tr('View details', language)} aria-expanded={detailsOpen}
+                    onClick={() => setExpanded(detailsOpen ? undefined : item)}>
+                    <Icon name={detailsOpen ? 'eye-off-line' : 'eye-line'} />
                   </button>}
                 {actions.map(action => {
                   const label = tr(action.label, language)
@@ -263,7 +268,7 @@ function Collection({ role, section, title, endpoint }: { role: Role; section: s
             {section === 'testimonial-review' && <div className="grid min-w-0 gap-1">
               <p className="whitespace-pre-wrap wrap-anywhere">{String(item.content)}</p>
             </div>}
-            {expanded === item && <div className="content-arrive border-t border-line pt-3"><Details item={record} /></div>}
+            {detailsOpen && <div className="content-arrive border-t border-line pt-3">{section === 'attempts' ? <AttemptDetails item={record} /> : <Details item={record} />}</div>}
             {section === 'attempts' && isItem(item.examSession) && <p className="text-sm text-muted">
               <strong>Test date:</strong> {display(item.examSession.accessOpensAt)}
             </p>}
@@ -271,8 +276,8 @@ function Collection({ role, section, title, endpoint }: { role: Role; section: s
             <div className="flex flex-wrap gap-2 empty:hidden">{role === 'admin' && section === 'finance' && item.type === 'revenue' && Boolean(item.student) && <PaymentBillUpload id={idOf(item)} hasBill={isItem(item.bill)} onUploaded={() => { setVersion(v => v + 1); setSuccess('Payment bill uploaded.') }} />}{role === 'student' && section === 'finance' && item.type === 'revenue' && isItem(item.bill) && <PaymentBillDownload id={idOf(item)} />}{section === 'resources' && item.status !== 'archived' && <Download id={idOf(item)} />}{role === 'student' && section === 'examinations' && item.studentOutcome === 'in_progress' ? <Link className={primary} to={`/student/exam/lobby/${encodeURIComponent(String(item.studentAttemptId ?? ''))}`}>Resume exam</Link> : role === 'student' && section === 'examinations' && (item.studentOutcome === 'completed' || item.studentOutcome === 'missed') ? <p className="self-center text-sm text-muted">{item.studentOutcome === 'completed' ? 'Exam window closed · completed' : 'Exam window closed · missed'}</p> : role === 'student' && section === 'examinations' ? <Link className={primary} to={`/student/exam/${idOf(item)}`}>View exam</Link> : null}{role === 'teacher' && section === 'students' && <Link className={secondary} to={`/teacher/progression/${idOf(item)}`}>View progression</Link>}
               {(role === 'admin' || role === 'teacher') && section === 'attempts' && <button className={secondary} onClick={() => setReviewingAttempt(current => current === idOf(item) ? '' : idOf(item))}>{reviewingAttempt === idOf(item) ? 'Hide answers' : 'Review writing'}</button>}
             </div>
-            {(role === 'admin' || (role === 'teacher' && section === 'attempts')) && section === 'attempts' && reviewingAttempt === idOf(item) && <AttemptAnswerReview attemptId={idOf(item)} role={role} approved={() => { setReviewingAttempt(''); done() }} />}
-            {editor?.item === item && <Editor key={editor.action.label} action={editor.action} item={item} path={editor.action.endpoint ?? (role === 'teacher' && section === 'attempts' ? `/admin/exam-attempts/${idOf(item)}` : `${endpoint}/${idOf(item)}`)} close={() => setEditor(undefined)} done={done} />}
+            {(role === 'admin' || (role === 'teacher' && section === 'attempts')) && section === 'attempts' && reviewingAttempt === idOf(item) && <AttemptAnswerReview attemptId={idOf(item)} role={role} approved={() => { setReviewingAttempt(''); setExpanded(item); done() }} />}
+            {editor?.item === item && <Editor key={editor.action.label} action={editor.action} item={item} path={editor.action.endpoint ?? (role === 'teacher' && section === 'attempts' ? `/admin/exam-attempts/${idOf(item)}` : `${endpoint}/${idOf(item)}`)} close={() => setEditor(undefined)} done={() => { if (section === 'attempts') setExpanded(item); done() }} />}
           </li>
         })}
       </ul>
@@ -284,11 +289,41 @@ function Collection({ role, section, title, endpoint }: { role: Role; section: s
   </section>
 }
 
+function AttemptDetails({ item }: { item: Item }) {
+  const fr = useLanguage() === 'fr'
+  const student = isItem(item.student) ? item.student : {}
+  const session = isItem(item.examSession) ? item.examSession : {}
+  const scores = rowsOf(item.subjects).filter(subject => typeof subject.score === 'number')
+  return <div className="grid gap-3 text-sm">
+    <Details item={{
+      student: { firstName: student.firstName, lastName: student.lastName, email: student.email },
+      examSession: { name: session.name, program: session.program, testNumber: session.testNumber, testDate: session.accessOpensAt },
+    }} />
+    {scores.length > 0 && <section>
+      <h4 className="mb-2 font-bold">{fr ? 'Notes par matière' : 'Subject scores'}</h4>
+      <dl className="flex flex-wrap gap-2">{scores.map(subject =>
+        <div key={String(subject.code)} className="flex items-center gap-3 border border-line bg-raised px-3 py-2">
+          <dt>{display(subject.code)}</dt>
+          <dd className="font-bold tabular-nums text-highlight">{display(subject.score)}</dd>
+        </div>
+      )}</dl>
+    </section>}
+  </div>
+}
+
 function AttemptAnswerReview({ attemptId, role, approved }: { attemptId: string; role: Role; approved: () => void }) {
   const reduced = useReducedMotion()
   const { data, error, loading } = useData<Item>(`/${role === 'teacher' ? 'teacher' : 'admin'}/exam-attempts/${encodeURIComponent(attemptId)}`)
   const papers = rowsOf(data?.paperSnapshots ?? null).filter(paper => paper.subject === 'EE')
   const subjects = rowsOf(data?.subjects ?? null)
+  const writing = subjects.find(subject => subject.code === 'EE')
+  const responses = new Map(rowsOf(writing?.answers).map(answer => [String(answer.questionId), answer.response]))
+  const hasWriting = papers.some(paper => rowsOf(paper.exercises).some(exercise =>
+    rowsOf(exercise.questions).some(question => {
+      const response = responses.get(idOf(question))
+      return typeof response === 'string' && response.trim().length > 0
+    })
+  ))
   return <motion.section initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .24 }} className={`${panel} grid gap-3 p-4`} aria-label="Read-only submitted answers">
     <h4 className="font-bold">Student answers · read-only</h4>
     <p className="text-sm text-muted">Responses can be reviewed for grading but cannot be edited here.</p>
@@ -320,7 +355,7 @@ function AttemptAnswerReview({ attemptId, role, approved }: { attemptId: string;
         </section>)}
       </article>
     })}
-    {role === 'admin' && papers.length > 0 && subjects.some(s => s.code === 'EE' && s.score == null && ['submitted', 'pending_review'].includes(String(s.status))) &&
+    {role === 'admin' && hasWriting && writing?.score == null && ['submitted', 'pending_review'].includes(String(writing?.status)) &&
       <WritingReview attemptId={attemptId} approved={approved} />}
     {!loading && !error && !papers.length && <p className="text-sm text-muted">No answer paper snapshots were recorded for this attempt.</p>}
   </motion.section>

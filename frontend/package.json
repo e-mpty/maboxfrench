@@ -13,6 +13,7 @@
     "axios": "^1.23.0",
     "daisyui": "^5.8.3",
     "date-fns": "^4.4.0",
+    "hls.js": "^1.7.5",
     "motion": "^15.0.3",
     "react": "^19.0.0",
     "react-datepicker": "^9.1.0",

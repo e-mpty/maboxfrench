@@ -20,7 +20,7 @@ const french: Record<string, string> = {
   'Profile': 'Profil', 'Subscription': 'Abonnement', 'Enrollments': 'Inscriptions', 'Enrollment': 'Inscription',
   'Academic history': 'Historique scolaire', 'Payments': 'Paiements', 'Payment history': 'Historique des paiements',
   'Tests': 'Examens', 'Examinations': 'Examens', 'Exam results': 'Résultats d’examen', 'Level results': 'Résultats de niveau',
-  'Resources': 'Ressources', 'Learning Resources': 'Ressources pédagogiques', 'Syllabus': 'Programme', 'Learning': 'Apprentissage',
+  'Resources': 'Ressources', 'Teaching Resources': 'Ressources pédagogiques', 'Learning Resources': 'Ressources pédagogiques', 'Syllabus': 'Programme', 'Learning': 'Apprentissage',
   'Students': 'Élèves', 'Teachers': 'Enseignants', 'Admins': 'Administrateurs', 'Accounts': 'Comptes', 'Admissions': 'Candidatures',
   'Batches': 'Groupes', 'Classes': 'Cours', 'My students': 'Mes élèves', 'Overview': 'Vue d’ensemble',
   'Save': 'Enregistrer', 'Save changes': 'Enregistrer les modifications', 'Cancel': 'Annuler', 'Close': 'Fermer',
