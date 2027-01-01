@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
+import './DateTimePicker.css'
 import { fr } from 'date-fns/locale/fr'
 import { useLanguage } from './localization'
 import { field } from './ui'

@@ -8,14 +8,14 @@ export const field = 'w-full min-w-0 min-h-11 border border-control-line bg-rais
 export const panel = 'border border-line bg-panel'
 export const contentWidth = 'mx-auto w-full max-w-[1280px] px-3 sm:px-5 md:px-7'
 export const levels = ['A1', 'A2', 'B1', 'B2', 'TCF Canada', 'TEF Canada']
-export function Icon({ name }: { name: string }) { return <i className={`ri-${name} text-[1.2em] leading-none`} aria-hidden="true" /> }
+export function Icon({ name }: { name: string }) { return <i className={`mabox-icon ri-${name} text-[1.2em] leading-none`} aria-hidden="true" /> }
 export function Asset({ file, alt = '', ...props }: Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> & { file: string }) {
   const [failed, setFailed] = useState('')
   return failed === file ? alt ? <span className="text-sm text-muted">{alt} — image unavailable</span> : null : <img {...props} src={`${import.meta.env.BASE_URL}assets/mabox/${file}`} alt={alt} onError={() => setFailed(file)} />
 }
 export function Layers({ layers }: { layers: ReadonlyArray<readonly string[]> }) {
   const [failed, setFailed] = useState(false)
-  return <>{layers.map(([file, inset, correction]) => <div key={file} className="absolute" style={{ inset }}><div className="absolute" style={{ inset: correction || 0 }}><img src={`${import.meta.env.BASE_URL}assets/mabox/${file}`} alt="" decoding="async" className="absolute inset-0 block h-full w-full max-w-none" onError={() => setFailed(true)} /></div></div>)}{failed && <span className="absolute bottom-0 left-0 bg-canvas px-2 py-1 text-sm text-muted">Part of this illustration is unavailable.</span>}</>
+  return <>{layers.map(([file, inset, correction]) => <div key={file} className="absolute" style={{ inset }}><div className="absolute" style={{ inset: correction || 0 }}><img src={`${import.meta.env.BASE_URL}assets/mabox/${file}`} alt="" loading="lazy" decoding="async" className="absolute inset-0 block h-full w-full max-w-none" onError={() => setFailed(true)} /></div></div>)}{failed && <span className="absolute bottom-0 left-0 bg-canvas px-2 py-1 text-sm text-muted">Part of this illustration is unavailable.</span>}</>
 }
 export function Label({ children, title }: { title: string; children: ReactNode }) {
   return <label className="grid min-w-0 gap-1.5 text-sm"><span className="wrap-anywhere">{title}</span>{children}</label>

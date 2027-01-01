@@ -4,6 +4,37 @@ import tailwindcss from '@tailwindcss/vite'
 import fs from 'node:fs'
 import path from 'node:path'
 
+// Build only the Remix icons referenced by our navigation, actions and social maps.
+// Keep icon names as complete string literals in src so they can be discovered.
+function usedRemixIcons(): Plugin {
+  const moduleId = 'virtual:used-remix-icons.css'
+  return {
+    name: 'mabox-used-remix-icons',
+    resolveId(id) { if (id === moduleId) return '\0' + moduleId },
+    load(id) {
+      if (id !== '\0' + moduleId) return
+      const source = path.resolve(__dirname, 'src')
+      const icons = path.resolve(__dirname, 'node_modules/remixicon/icons')
+      const used = new Set<string>()
+      for (const file of fs.readdirSync(source, { recursive: true, encoding: 'utf8' })) {
+        if (!/\.tsx?$/.test(file)) continue
+        const fullPath = path.join(source, file)
+        this.addWatchFile(fullPath)
+        for (const match of fs.readFileSync(fullPath, 'utf8').matchAll(/['"]([a-z0-9-]+-(?:line|fill))['"]/g)) used.add(match[1])
+      }
+      const rules = ['/*! Remix Icon © RemixIcon.com · Remix Icon License 1.0 */',
+        '.mabox-icon{display:inline-block;vertical-align:-.125em;width:1em;height:1em;flex-shrink:0;background-color:currentColor;mask:center/contain no-repeat var(--glyph)}']
+      for (const file of fs.readdirSync(icons, { recursive: true, encoding: 'utf8' })) {
+        const name = path.basename(file, '.svg')
+        if (!used.has(name)) continue
+        const svg = fs.readFileSync(path.join(icons, file), 'utf8')
+        rules.push('.ri-' + name + '{--glyph:url("data:image/svg+xml,' + encodeURIComponent(svg) + '")}')
+      }
+      return rules.join('\n')
+    },
+  }
+}
+
 const siteConfigurationPath = path.resolve(__dirname, '.figma/make/site.json')
 const siteConfiguration: FigmaSiteConfiguration = fs.existsSync(siteConfigurationPath)
   ? JSON.parse(fs.readFileSync(siteConfigurationPath, 'utf8'))
@@ -23,7 +54,8 @@ export default defineConfig(({ mode }) => {
       minify: !emitSourcemaps,
     },
     plugins: [
-react(),
+      react(),
+      usedRemixIcons(),
       tailwindcss(),
       figmaSiteConfiguration(siteConfiguration),
       figmaPublicDirSync(),

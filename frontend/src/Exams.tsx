@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { api, apiUrl } from './api'
 import { useLanguage } from './localization'
 import { useSession } from './Account'
-import { display, human, useData } from './Dashboard'
+import { display, human, useData } from './dashboard/shared'
 import { Loading, Asset, Icon, Label, Layers, Notice, Page, contentWidth, field, panel, primary, secondary } from './ui'
 
 type Session = { _id: string; name: string; program: string; testNumber: number; status: string; studentOutcome?: 'in_progress' | 'completed' | 'missed'; studentAttemptId?: string; accessOpensAt?: string; accessClosesAt?: string; oralExam?: { meetingLink?: string; scheduledAt?: string; totalDurationMinutes?: number; tasks?: { instructions: string; durationMinutes: number }[] } }

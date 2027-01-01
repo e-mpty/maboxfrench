@@ -1,12 +1,19 @@
-﻿import 'remixicon/fonts/remixicon.css'
-import { useEffect } from 'react'
+﻿import 'virtual:used-remix-icons.css'
+import { lazy, useEffect } from 'react'
 import { createBrowserRouter, Navigate, RouterProvider, useParams } from 'react-router'
 import { AccountForm, Protect } from './Account'
 import { restoreSession, type Role } from './api'
-import { Progression, StudentResult, Workspace } from './Dashboard'
-import { AccessRoom, Exams, Lobby, Speaking, Test } from './Exams'
 import { About, Contact, Home, Pricing, Privacy, PublicResources, ResourceAccess, Shell } from './Home'
 import { Missing } from './ui'
+
+const Progression = lazy(() => import('./Dashboard').then(module => ({ default: module.Progression })))
+const StudentResult = lazy(() => import('./Dashboard').then(module => ({ default: module.StudentResult })))
+const Workspace = lazy(() => import('./Dashboard').then(module => ({ default: module.Workspace })))
+const AccessRoom = lazy(() => import('./Exams').then(module => ({ default: module.AccessRoom })))
+const Exams = lazy(() => import('./Exams').then(module => ({ default: module.Exams })))
+const Lobby = lazy(() => import('./Exams').then(module => ({ default: module.Lobby })))
+const Speaking = lazy(() => import('./Exams').then(module => ({ default: module.Speaking })))
+const Test = lazy(() => import('./Exams').then(module => ({ default: module.Test })))
 
 function WorkspaceRoute({ role }: { role: Role }) {
   const { section } = useParams()

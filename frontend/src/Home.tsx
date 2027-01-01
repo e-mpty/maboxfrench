@@ -1,11 +1,10 @@
-﻿import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+﻿import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, Outlet, ScrollRestoration, useLocation, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { useAuthReady, useSession } from './Account'
 import { useData } from './dashboard/shared'
 import { api, downloadResource, apiUrl, getSession, subscribeSession } from './api'
 import { useSyncExternalStore } from 'react'
-import { DateTimePicker } from './DateTimePicker'
 import { observeLocalization, setLanguage, tr, useLanguage } from './localization'
 import { assets as a, features, illustrations } from './home-art'
 import { updatePageMetadata } from './seo'
@@ -51,7 +50,7 @@ function VideoPreview({ loading, video, label, language, className = '' }: { loa
     } catch { youtubeId = '' }
   }
   const title = localized(video, 'title', language) || label
-  if (youtubeId) return <iframe title={title} className={`aspect-video w-full ${className}`} src={`https://www.youtube-nocookie.com/embed/${youtubeId}`} allow="accelerometer; encrypted-media; picture-in-picture" allowFullScreen />
+  if (youtubeId) return <iframe loading="lazy" title={title} className={`aspect-video w-full ${className}`} src={`https://www.youtube-nocookie.com/embed/${youtubeId}`} allow="accelerometer; encrypted-media; picture-in-picture" allowFullScreen />
   if (video.source === 'upload' && url) return <video className={`aspect-video w-full bg-black ${className}`} controls preload="metadata" src={apiUrl(url)} aria-label={title} />
   return <VideoGhost label={label} className={className} />
 }
@@ -229,7 +228,7 @@ export function Shell() {
         </motion.aside>
       )}
     </AnimatePresence>
-    <div key={pathname} className="motion-safe:animate-page-arrive"><Outlet /></div>
+    <div key={pathname} className="motion-safe:animate-page-arrive"><Suspense fallback={<Loading />}><Outlet /></Suspense></div>
     {showFooter && <Footer light={light} compact={examRoom} width={width} home={home} />}
     {mobileLinks.length > 0 && <><div aria-hidden="true" className="h-[calc(4rem+env(safe-area-inset-bottom))] md:hidden print:hidden" /><SiteNav links={mobileLinks} active={active} mobile /></>}
     <ScrollRestoration />
@@ -371,36 +370,13 @@ function Art({ index }: { index: number }) {
   </div>
 }
 
-export function Home() {
-  const { data: website, loading } = useWebsiteContent()
-  const language = useLanguage()
-  const homepageVideo = (slot: string) => website.videos?.find(video => video.homepageSlot === slot)
-const [welcomeIndex, setWelcomeIndex] = useState(0)
+function WelcomeMessage() {
+  const [welcomeIndex, setWelcomeIndex] = useState(0)
   const [welcomeEnglish, setWelcomeEnglish] = useState(false)
   const [typedWelcome, setTypedWelcome] = useState('')
   const [deletingWelcome, setDeletingWelcome] = useState(false)
-  const [wordPhase, setWordPhase] = useState(0)
-  const [wordTrajectories, setWordTrajectories] = useState(() => floatingFrenchWords.map(({ rotation }) => ({ x: 0, y: 0, rotation })))
   const reduced = useReducedMotion()
   const welcomeText = welcomeMessages[welcomeIndex][welcomeEnglish ? 'en' : 'fr']
-  const scrollReveal = {
-    initial: reduced ? false : { opacity: 0, y: 16 },
-    whileInView: { opacity: 1, y: 0 },
-    viewport: { once: true, amount: 'some' as const },
-    transition: { duration: reduced ? 0 : 0.36, ease: 'easeOut' as const },
-  }
-  useEffect(() => {
-    if (reduced) return
-    const timer = window.setInterval(() => {
-      setWordPhase(phase => phase + 1)
-      setWordTrajectories(floatingFrenchWords.map(({ rotation }) => ({
-        x: Math.round((Math.random() - 0.5) * 64),
-        y: Math.round((Math.random() - 0.5) * 44),
-        rotation: rotation + Math.round((Math.random() - 0.5) * 12),
-      })))
-    }, 2600)
-    return () => window.clearInterval(timer)
-  }, [reduced])
   useEffect(() => {
     if (reduced) {
       setTypedWelcome(welcomeText)
@@ -435,7 +411,70 @@ const [welcomeIndex, setWelcomeIndex] = useState(0)
     const timer = window.setTimeout(() => setDeletingWelcome(true), 1600)
     return () => window.clearTimeout(timer)
   }, [deletingWelcome, reduced, typedWelcome, welcomeEnglish, welcomeText])
-return <main id="main" data-node-id="8002:55" data-tablet-node-id="8413:5133" className="relative isolate overflow-clip">
+  return (
+    <div className="flex min-h-10 max-w-full items-center justify-center gap-2 md:gap-[18px]" aria-label="French and English messages">
+      <Asset file={welcomeEnglish ? a.OpenmojiFlagEngland : a.OpenmojiFlagFrance} className="size-6 shrink-0" />
+      <p lang={welcomeEnglish ? 'en' : 'fr'} className="min-w-0 border-l border-line pl-2.5 text-center font-quote text-sm italic md:text-base">
+        <span aria-hidden="true">{typedWelcome || '\u00a0'}<span className="ml-0.5 inline-block h-[1em] w-px translate-y-0.5 bg-current motion-safe:animate-pulse" /></span>
+        <span className="sr-only">{welcomeText}</span>
+      </p>
+    </div>
+  )
+}
+
+function subscribeDesktop(callback: () => void) {
+  const media = window.matchMedia('(min-width: 64rem)')
+  media.addEventListener('change', callback)
+  return () => media.removeEventListener('change', callback)
+}
+
+function FloatingWords() {
+  const desktop = useSyncExternalStore(subscribeDesktop, () => window.matchMedia('(min-width: 64rem)').matches)
+  const [wordPhase, setWordPhase] = useState(0)
+  const [wordTrajectories, setWordTrajectories] = useState(() => floatingFrenchWords.map(({ rotation }) => ({ x: 0, y: 0, rotation })))
+  const reduced = useReducedMotion()
+  useEffect(() => {
+    if (!desktop || reduced) return
+    const timer = window.setInterval(() => {
+      setWordPhase(phase => phase + 1)
+      setWordTrajectories(floatingFrenchWords.map(({ rotation }) => ({
+        x: Math.round((Math.random() - 0.5) * 64),
+        y: Math.round((Math.random() - 0.5) * 44),
+        rotation: rotation + Math.round((Math.random() - 0.5) * 12),
+      })))
+    }, 2600)
+    return () => window.clearInterval(timer)
+  }, [desktop, reduced])
+  if (!desktop) return null
+  return (
+    <div className="pointer-events-none absolute inset-0 hidden font-heading font-bold text-line [html[data-theme=mabox-light]_&]:text-muted lg:block" aria-hidden="true">
+      {floatingFrenchWords.map(({ word, position }, index) => {
+        const visible = (wordPhase + index) % 4 !== 0
+        const trajectory = wordTrajectories[index]
+        return <motion.span
+          key={word}
+          initial={reduced ? false : { opacity: 0, y: 8 }}
+          animate={reduced ? { opacity: visible ? 0.55 : 0, x: 0, y: 0, rotate: floatingFrenchWords[index].rotation } : { opacity: visible ? 0.55 : 0, x: trajectory.x, y: trajectory.y, rotate: trajectory.rotation }}
+          transition={{ opacity: { duration: 0.75, ease: 'easeInOut' }, x: { duration: 2.4, ease: 'easeInOut' }, y: { duration: 2.4, ease: 'easeInOut' }, rotate: { duration: 2.4, ease: 'easeInOut' } }}
+          className={`absolute select-none whitespace-nowrap ${position}`}
+        >{word}</motion.span>
+      })}
+    </div>
+  )
+}
+
+export function Home() {
+  const { data: website, loading } = useWebsiteContent()
+  const language = useLanguage()
+  const homepageVideo = (slot: string) => website.videos?.find(video => video.homepageSlot === slot)
+  const reduced = useReducedMotion()
+  const scrollReveal = {
+    initial: reduced ? false : { opacity: 0, y: 16 },
+    whileInView: { opacity: 1, y: 0 },
+    viewport: { once: true, amount: 'some' as const },
+    transition: { duration: reduced ? 0 : 0.36, ease: 'easeOut' as const },
+  }
+  return <main id="main" data-node-id="8002:55" data-tablet-node-id="8413:5133" className="relative isolate overflow-clip">
     <div className={`${homeWidth} space-y-4 md:max-lg:space-y-2.5`}>
       <section className="relative flex flex-col items-center gap-4 overflow-hidden border-b border-line py-5 md:px-2.5 md:max-lg:py-2.5 lg:pb-5 lg:pt-6" aria-label="Mabox French online courses" data-node-id="8006:3">
         <h1>
@@ -443,31 +482,13 @@ return <main id="main" data-node-id="8002:55" data-tablet-node-id="8413:5133" cl
           <Asset file="5577fc69cd033790.svg" alt="Mabox French" className="hidden h-auto w-[668px] max-w-full md:max-lg:w-auto [html[data-theme=mabox-light]_&]:block" />
         </h1>
         <div className="flex flex-wrap items-center justify-center gap-3" aria-label="Course levels">{[[a.A1, 'A1'], [a.A2, 'A2'], [a.B1, 'B1'], [a.B2, 'B2'], [a.Tef, 'TEF'], [a.Tcf, 'TCF']].map(([file, name]) => <a href="#batches" className="flex min-h-11 items-center" key={name}><Asset file={file} alt={name} className={name === 'TCF' ? '[html[data-theme=mabox-light]_&]:brightness-0' : undefined} /></a>)}</div>
-        <div className="flex min-h-10 max-w-full items-center justify-center gap-2 md:gap-[18px]" aria-label="French and English messages">
-          <Asset file={welcomeEnglish ? a.OpenmojiFlagEngland : a.OpenmojiFlagFrance} className="size-6 shrink-0" />
-          <p lang={welcomeEnglish ? 'en' : 'fr'} className="min-w-0 border-l border-line pl-2.5 text-center font-quote text-sm italic md:text-base">
-            <span aria-hidden="true">{typedWelcome || '\u00a0'}<span className="ml-0.5 inline-block h-[1em] w-px translate-y-0.5 bg-current motion-safe:animate-pulse" /></span>
-            <span className="sr-only">{welcomeText}</span>
-          </p>
-        </div>
+        <WelcomeMessage />
         <div className="relative mt-2 w-full max-w-[448px] pt-8 md:max-lg:mt-0 md:max-lg:pt-9"><Asset file={a.ChatQuoteFill} className="absolute left-0 top-0 size-6 [html[data-theme=mabox-light]_&]:invert" /><blockquote className={`${panel} px-3 py-1.5 text-center font-quote text-base italic text-muted md:max-lg:py-[3px]`}>Every great dream deserves a chance.<br />We turn people's dreams into reality.</blockquote></div>
         <div className="relative z-10 flex flex-wrap items-center justify-center gap-2.5 py-1 md:max-lg:py-2">
           <span className={`${accentAura} aura-sm`}><Link to="/#demo" className={`btn ${primary} h-auto rounded-none px-2 text-base font-normal shadow-none`}><Asset file={a.RemixSlideshowFill} className="size-6" />Book a Demo Class</Link></span>
           <Link to="/pricing" className={`${secondary} !border-ink !bg-transparent !px-2 text-base`}><Asset file={a.RemixEye2Line} className="size-6 [html[data-theme=mabox-light]_&]:invert" />View our prices</Link>
         </div>
-        <div className="pointer-events-none absolute inset-0 hidden font-heading font-bold text-line [html[data-theme=mabox-light]_&]:text-muted lg:block" aria-hidden="true">
-          {floatingFrenchWords.map(({ word, position }, index) => {
-            const visible = (wordPhase + index) % 4 !== 0
-            const trajectory = wordTrajectories[index]
-            return <motion.span
-              key={word}
-              initial={reduced ? false : { opacity: 0, y: 8 }}
-              animate={reduced ? { opacity: visible ? 0.55 : 0, x: 0, y: 0, rotate: floatingFrenchWords[index].rotation } : { opacity: visible ? 0.55 : 0, x: trajectory.x, y: trajectory.y, rotate: trajectory.rotation }}
-              transition={{ opacity: { duration: 0.75, ease: 'easeInOut' }, x: { duration: 2.4, ease: 'easeInOut' }, y: { duration: 2.4, ease: 'easeInOut' }, rotate: { duration: 2.4, ease: 'easeInOut' } }}
-              className={`absolute select-none whitespace-nowrap ${position}`}
-            >{word}</motion.span>
-          })}
-        </div>
+        <FloatingWords />
       </section>
       <motion.section {...scrollReveal} id="about" className="scroll-mt-5 space-y-3">
         <DecorationTitle title={tr('Why choose us', language)} />
@@ -537,6 +558,31 @@ function DemoField({ file, enabled, children }: { file: string; enabled: boolean
   return <span className="relative block min-w-0">{enabled && <Asset file={file} className="pointer-events-none absolute left-2 top-2.5 hidden md:max-lg:block" />}{children}</span>
 }
 
+const Calendar = lazy(() => import('./DateTimePicker').then(module => ({ default: module.DateTimePicker })))
+
+function DemoDate(props: React.ComponentProps<typeof Calendar>) {
+  const container = useRef<HTMLDivElement>(null)
+  const [nearby, setNearby] = useState(false)
+  useEffect(() => {
+    if (!container.current || !window.IntersectionObserver) {
+      setNearby(true)
+      return
+    }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setNearby(true)
+        observer.disconnect()
+      }
+    }, { rootMargin: '600px' })
+    observer.observe(container.current)
+    return () => observer.disconnect()
+  }, [])
+  const placeholder = <input className={field + ' ' + (props.className ?? '')} placeholder="DD/MM/YYYY" readOnly />
+  return <div ref={container} className="min-w-0">
+    {nearby ? <Suspense fallback={placeholder}><Calendar {...props} /></Suspense> : placeholder}
+  </div>
+}
+
 export function AdmissionForm({ home = false }: { home?: boolean }) {
   const [params] = useSearchParams()
   const [busy, setBusy] = useState(false)
@@ -563,8 +609,8 @@ export function AdmissionForm({ home = false }: { home?: boolean }) {
     <Label title="Phone"><DemoField file={a.LucideUserRound1} enabled={home}><input className={iconField} name="phone" type="tel" autoComplete="tel" placeholder="Enter your phone number" maxLength={32} /></DemoField></Label>
     <Label title="Email"><DemoField file={a.LucideMail} enabled={home}><input className={iconField} name="email" type="email" autoComplete="email" placeholder="Enter your email" required maxLength={254} /></DemoField></Label>
     <Label title="Course level"><select name="requestedLevel" className={field} required defaultValue={levels.includes(initial) ? initial : ''}><option value="" disabled>Select your preferred level</option>{levels.map(level => <option key={level}>{level}</option>)}</select></Label>
-    <Label title="Preferred demo date"><DemoField file={a.LucideMail} enabled={home}><DateTimePicker name="date" value={demoDate} onChange={setDemoDate} minDate={minDate} className={iconField} /></DemoField></Label>
-    <Label title="Starting date"><DemoField file={a.LucideMail} enabled={home}><DateTimePicker name="starting" value={startingDate} onChange={setStartingDate} minDate={minDate} className={iconField} /></DemoField></Label>
+    <Label title="Preferred demo date"><DemoField file={a.LucideMail} enabled={home}><DemoDate name="date" value={demoDate} onChange={setDemoDate} minDate={minDate} className={iconField} /></DemoField></Label>
+    <Label title="Starting date"><DemoField file={a.LucideMail} enabled={home}><DemoDate name="starting" value={startingDate} onChange={setStartingDate} minDate={minDate} className={iconField} /></DemoField></Label>
     <Label title="Reason"><DemoField file={a.LucideMail} enabled={home}><textarea className={iconField} name="reason" placeholder="Why learn French?" rows={2} maxLength={3800} /></DemoField></Label>
     <Notice error={error} success={success} /><motion.button whileTap={{ scale: .98 }} disabled={busy} className={`${primary} justify-self-end ${home ? 'md:max-lg:text-base md:max-lg:font-normal' : ''}`}><Asset file={a.LucideHandCoins} className={home ? 'size-5 md:max-lg:size-auto' : 'size-5'} />{busy ? 'Submitting…' : 'Request a demo'}</motion.button>
   </form>
@@ -662,7 +708,7 @@ export function PublicResources() {
       <section className="grid content-start gap-3"><label className="grid gap-1 text-sm">{language === 'fr' ? 'Rechercher' : 'Search'}<input className={field} value={query} onChange={event => setQuery(event.target.value)} /></label>
         {loading && <Loading />}<Notice error={error} />
         {failed && <Notice error={language === 'fr' ? 'Téléchargement impossible.' : 'Download failed.'} />}
-        {items.map((item, index) => <article key={String(item._id ?? index)} className={`${panel} content-arrive grid gap-2 p-4`}>{typeof item.thumbnailUrl === 'string' && item.thumbnailUrl && <img src={item.thumbnailUrl} alt="" className="max-h-48 w-full object-cover" />}<div className="flex items-start justify-between gap-3"><h2 className="text-xl">{localized(item, 'title', language)}</h2><span className="shrink-0 text-xs text-muted">{labels[String(item.category)] ?? item.category}</span></div><p className="text-sm text-muted">{localized(item, 'description', language)}</p>{item.source === 'upload' ? <button className={secondary + ' justify-self-start'} onClick={() => download(item)}>{language === 'fr' ? 'Télécharger' : 'Download'}</button> : <a className={secondary + ' justify-self-start'} href={String(item.url)} target="_blank" rel="noopener noreferrer">{language === 'fr' ? 'Ouvrir la ressource' : 'Open resource'}</a>}</article>)}
+        {items.map((item, index) => <article key={String(item._id ?? index)} className={`${panel} content-arrive grid gap-2 p-4`}>{typeof item.thumbnailUrl === 'string' && item.thumbnailUrl && <img loading="lazy" decoding="async" src={item.thumbnailUrl} alt="" className="max-h-48 w-full object-cover" />}<div className="flex items-start justify-between gap-3"><h2 className="text-xl">{localized(item, 'title', language)}</h2><span className="shrink-0 text-xs text-muted">{labels[String(item.category)] ?? item.category}</span></div><p className="text-sm text-muted">{localized(item, 'description', language)}</p>{item.source === 'upload' ? <button className={secondary + ' justify-self-start'} onClick={() => download(item)}>{language === 'fr' ? 'Télécharger' : 'Download'}</button> : <a className={secondary + ' justify-self-start'} href={String(item.url)} target="_blank" rel="noopener noreferrer">{language === 'fr' ? 'Ouvrir la ressource' : 'Open resource'}</a>}</article>)}
         {!loading && !error && !items.length && <p className={`${panel} p-5 text-muted`}>{language === 'fr' ? 'Aucune ressource publiée ne correspond à votre recherche.' : 'No published resources match your search.'}</p>}
       </section>
     </div>
