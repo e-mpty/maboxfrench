@@ -22,7 +22,8 @@ async function run(cwd, name, args) {
   let executable = name === 'node' ? process.execPath : name;
   if (env.NODE_ENV === 'production') {
     // Fail closed if the host cannot provide an unprivileged sandbox.
-    const mounts = ['/usr', '/bin', '/lib', '/lib64', '/etc/fonts', '/etc/ld.so.cache']
+    // Ubuntu resolves FFmpeg's BLAS and LAPACK dependencies through alternatives.
+    const mounts = ['/usr', '/bin', '/lib', '/lib64', '/etc/fonts', '/etc/alternatives', '/etc/ld.so.cache']
       .filter((p) => existsSync(p))
       .flatMap((p) => ['--ro-bind', p, p]);
     args = [
@@ -35,6 +36,10 @@ async function run(cwd, name, args) {
       '--dev',
       '/dev',
       '--tmpfs',
+      '/tmp',
+      // Native canvas needs a home even when the sandbox has no passwd database.
+      '--setenv',
+      'HOME',
       '/tmp',
       '--ro-bind',
       path.resolve('node_modules'),
