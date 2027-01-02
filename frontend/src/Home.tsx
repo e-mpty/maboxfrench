@@ -12,9 +12,27 @@ import { Loading, Asset, Icon, Label, Layers, Notice, Page, contentWidth, field,
 type WebsiteItem = Record<string, unknown> & { _id?: string }
 type WebsiteSections = Record<string, WebsiteItem[]>
 let pendingContent: Promise<WebsiteSections> | undefined
-function useWebsiteContent() {
+function useWebsiteContent(enabled = true, watchAnnouncements = false) {
   const [state, setState] = useState<{ data: WebsiteSections; loading: boolean; error?: string }>({ data: {}, loading: true })
+  const [revision, setRevision] = useState(0)
+  const hasAnnouncement = !!state.data.announcements?.length
   useEffect(() => {
+    if (!enabled || !watchAnnouncements || !hasAnnouncement) return
+    const refresh = () => {
+      if (!document.hidden) setRevision(value => value + 1)
+    }
+    const timer = window.setInterval(refresh, 60000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [enabled, watchAnnouncements, hasAnnouncement])
+  useEffect(() => {
+    if (!enabled) {
+      setState({ data: {}, loading: true })
+      return
+    }
     let active = true
     // The header, page and footer request the same content on first render.
     pendingContent ??= api<WebsiteSections>('/website-content/public', 'GET', undefined, true)
@@ -24,7 +42,7 @@ function useWebsiteContent() {
       error => { if (active) setState({ data: {}, loading: false, error: error.message }) },
     )
     return () => { active = false }
-  }, [])
+  }, [enabled, revision])
   return state
 }
 const localized = (item: WebsiteItem, key: string, language: string) => String(item[`${key}${language === 'fr' ? 'Fr' : 'En'}`] ?? '')
@@ -116,7 +134,9 @@ function NavGlyph({ file, className }: { file: string; className?: string }) {
 }
 
 export function Shell() {
-  const { data: website } = useWebsiteContent()
+  const { pathname, hash } = useLocation()
+  const workspace = /^\/(student|admin|teacher)(\/|$)/.test(pathname)
+  const { data: website } = useWebsiteContent(!workspace, true)
   const announcement = website.announcements?.[0]
   const announcementVersion = announcement ? JSON.stringify([announcement._id, announcement.titleEn, announcement.titleFr, announcement.messageEn, announcement.messageFr, announcement.startsAt, announcement.expiresAt, announcement.published]) : ''
   // Only mount the animated banner after checking this exact version.
@@ -131,7 +151,6 @@ export function Shell() {
     }
   }, [announcement?._id, announcementVersion])
   const session = useSyncExternalStore(subscribeSession, getSession)
-  const { pathname, hash } = useLocation()
   const language = useLanguage()
   const home = pathname === '/'
   const tablet = useSyncExternalStore(subscribeTablet, () => tabletQuery().matches)
@@ -140,7 +159,6 @@ export function Shell() {
     try { const value = localStorage.getItem('mabox-theme'); return value === 'light' || value === 'dark' ? value : null } catch { return null }
   })
   const light = theme === 'light' || (theme === null && pathname === '/pricing' && tablet)
-  const workspace = /^\/(student|admin|teacher)(\/|$)/.test(pathname)
   const examRoom = pathname.startsWith('/student/exam/')
   const studentWorkspace = session?.role === 'student' && workspace && !examRoom
   const authPage = /^\/(login|forgot-password|reset-password|account\/password)$/.test(pathname)
@@ -547,7 +565,7 @@ function ProgramCards() {
   return <div className="mx-auto flex max-w-[1020px] flex-wrap justify-center gap-3 py-8 md:max-lg:max-w-[650px] md:max-lg:gap-2.5 md:max-lg:py-9">
     {programs.map(([level, title, copy], index) => <article key={level} className="flex w-full max-w-[320px] flex-col border border-line bg-canvas p-3 sm:basis-[calc(50%-12px)] md:max-lg:basis-[320px] md:max-lg:p-2 lg:basis-[calc(33.33%-12px)]">
       <h3 className={`grid h-[141px] place-items-center ${index === 4 ? 'font-heading text-[clamp(2rem,4vw,3.5rem)] md:max-lg:text-6xl' : 'font-batch text-[clamp(3.25rem,7vw,6rem)] font-normal md:max-lg:text-7xl'} ${index < 2 ? 'text-[#00a4f2] [html[data-theme=mabox-light]_&]:text-[#0072ab]' : 'text-[#ff104e] [html[data-theme=mabox-light]_&]:text-[#b8103d]'}`}>{level}</h3><strong>{title}</strong>
-      <div className="my-2 grid gap-1 text-sm text-muted"><p className="flex items-center gap-2"><Asset file={a.RemixCalendarLine} className="size-4 [html[data-theme=mabox-light]_&]:invert" />{index < 2 ? 'Duration: 2 months' : 'Ask about duration'}</p><p className="flex items-center gap-2"><Asset file={a.RemixTeamFill} className="size-4 [html[data-theme=mabox-light]_&]:invert" />Small-group classes</p></div>
+      <div className="my-2 grid gap-1 text-sm text-muted"><p className="flex items-center gap-2"><Asset file={a.RemixCalendarLine} className="size-4 [html[data-theme=mabox-light]_&]:invert" />Duration: 2 months</p><p className="flex items-center gap-2"><Asset file={a.RemixTeamFill} className="size-4 [html[data-theme=mabox-light]_&]:invert" />Flexible class size</p></div>
       <p className="mb-3 grow border-t border-line pt-2 text-sm text-muted md:max-lg:min-h-[225px] md:max-lg:text-base">{copy}</p>
       <Link className={`${primary} md:max-lg:text-base md:max-lg:font-normal`} to={`/contact?level=${encodeURIComponent(level === 'TCF/TEF' ? 'TCF Canada' : level)}`}>Book for {level} Class</Link>
     </article>)}
@@ -652,7 +670,7 @@ export function Pricing() {
           <p className="text-muted">{localized(plan, 'billing', language)}</p>
           {localized(plan, 'description', language) && <p className="mt-3 text-sm text-muted">{localized(plan, 'description', language)}</p>}
           <ul className="my-5 grid grow content-start gap-3 border-t border-line pt-4">{features.map(feature => <li key={feature} className="flex items-start gap-3 text-sm sm:text-base"><Asset file="c7b5469da4b9d94c.svg" className="size-6 shrink-0 [html[data-theme=mabox-dark]_&]:invert" />{feature}</li>)}</ul>
-          <Link className={highlighted ? primary : 'inline-flex min-h-11 items-center justify-center gap-2 bg-neutral-action px-4 py-2 text-center text-sm text-on-neutral-action motion-safe:transition-colors hover:bg-neutral-action-hover'} to={destination.startsWith('/') && !destination.startsWith('//') ? destination : '/contact'}>{localized(plan, 'button', language)}<NavGlyph file="9991fb9fabd6b6e7.svg" /></Link>
+          <Link className={highlighted ? primary : 'inline-flex min-h-11 items-center justify-center gap-2 bg-neutral-action px-4 py-2 text-center text-sm font-bold text-on-neutral-action motion-safe:transition-colors hover:bg-neutral-action-hover'} to={destination.startsWith('/') && !destination.startsWith('//') ? destination : '/contact'}>{localized(plan, 'button', language)}<NavGlyph file="9991fb9fabd6b6e7.svg" /></Link>
         </article>
         return highlighted ? <div key={String(plan._id ?? index)} className={`${accentAura} aura-dual aura-md flex w-full max-w-[380px] justify-center`}>{content}</div> : content
       })}

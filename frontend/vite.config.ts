@@ -20,7 +20,7 @@ function usedRemixIcons(): Plugin {
         if (!/\.tsx?$/.test(file)) continue
         const fullPath = path.join(source, file)
         this.addWatchFile(fullPath)
-        for (const match of fs.readFileSync(fullPath, 'utf8').matchAll(/['"]([a-z0-9-]+-(?:line|fill))['"]/g)) used.add(match[1])
+        for (const match of fs.readFileSync(fullPath, 'utf8').matchAll(/['"]([a-z0-9-]+-(?:line|fill|check-2))['"]/g)) used.add(match[1])
       }
       const rules = ['/*! Remix Icon © RemixIcon.com · Remix Icon License 1.0 */',
         '.mabox-icon{display:inline-block;vertical-align:-.125em;width:1em;height:1em;flex-shrink:0;background-color:currentColor;mask:center/contain no-repeat var(--glyph)}']
