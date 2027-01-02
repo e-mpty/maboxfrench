@@ -87,7 +87,7 @@ export function StudentLibrary() {
       <h2 className="text-2xl">{level ? `All ${level} RESOURCES` : 'Your learning resources'}</h2>
       <p className="max-w-2xl text-muted">{typeof description === 'string' && description.trim() ? description : 'Your course syllabus and learning materials, organized in one place.'}</p>
     </header>
-    <div className="grid gap-2 p-2 sm:grid-cols-2">
+    <div className="mt-4 grid gap-3 sm:grid-cols-2">
       <motion.section
         initial={reduced ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -257,12 +257,13 @@ export function StudentOverview() {
     ? scoreOutOfTen(latestResult.totalScore, latestResult.maximumScore)
     : currentLevel || '—'
 
-  return <section className="grid min-w-0 gap-4 p-3 sm:p-4">
+  return <section className="grid min-w-0 gap-4">
+    <h2 className="text-2xl">Overview</h2>
     <Notice error={error} />
     {loading && <Loading>Loading your dashboard…</Loading>}
     {error && <button className={`${secondary} justify-self-start`} onClick={() => setRevision(value => value + 1)}>Try again</button>}
     {data && <>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[1.2fr_1.2fr_1fr]">
+      <div className="grid gap-3 sm:grid-cols-2">
         <motion.article initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="grid min-h-[111px] content-center border border-line bg-raised px-3 py-2">
           <p className="truncate font-heading text-5xl font-bold tabular-nums">{spending ? currencyValue(spending[1], spending[0]) : '—'}</p>
           <p className="flex items-center gap-2 text-sm text-muted"><Asset file="5d42e8ebcd088b09.svg" className="size-6" />Spending</p>
@@ -272,7 +273,7 @@ export function StudentOverview() {
           {latestResult && <p className="text-sm text-muted">{currentLevel || display(latestResult.program)} · {trendLabel}</p>}
           <Motivation />
         </motion.article>
-        <Link to="/student/examinations" className="grid min-h-[111px] content-center border border-line px-3 py-2 text-center hover:border-highlight md:col-span-2 xl:col-span-1">
+        <Link to="/student/examinations" className="grid min-h-[111px] content-center border border-line px-3 py-2 text-center hover:border-highlight sm:col-span-2">
           <p className="text-sm text-muted">Next test</p>
           {nextExam ? <>
             <p className="font-heading text-xl font-bold text-highlight">{display(nextExam.program)} · TEST{display(nextExam.testNumber)}</p>
@@ -281,7 +282,7 @@ export function StudentOverview() {
         </Link>
       </div>
 
-      <div className="grid gap-4 border-t border-line pt-4 xl:grid-cols-[minmax(0,373fr)_minmax(0,553fr)]">
+      <div className="grid content-start gap-4">
         <motion.article initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28 }} className="grid min-h-[360px] content-start border border-line p-2 sm:p-3 xl:min-h-[508px]">
           <p className="mb-3 border border-accent py-2 text-center text-sm text-highlight">{courseType}</p>
           <h2 className="break-words text-center font-batch text-[clamp(3rem,8vw,6rem)] leading-none text-muted">{courseCode}</h2>

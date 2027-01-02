@@ -192,9 +192,9 @@ export function Shell() {
   const workspaceLinks = session?.role === 'student' ? [
     ['/student', 'Dashboard', 'dashboard-line'], ['/student/examinations', 'Exams', 'file-list-3-line'], ['/student/resources', 'Resources', 'folder-line'],
   ] : session ? [[`/${session.role}`, 'Dashboard', 'dashboard-line']] : []
-  const studentPublicLinks = [['/student', 'Subscription', 'dashboard-line']]
+
   const mobileLinks = authPage || examRoom ? [] : workspace ? workspaceLinks : publicLinks.filter(([to]) => to !== '/about')
-  const desktopLinks = studentWorkspace ? studentPublicLinks : workspace && !examRoom ? workspaceLinks.slice(0, 1) : examRoom ? [['/student/examinations', 'Salle d’examen', 'file-list-3-line']] : [publicLinks[0], publicLinks[2], publicLinks[1], publicLinks[4]]
+  const desktopLinks = workspace && !examRoom ? workspaceLinks.slice(0, 1) : examRoom ? [['/student/examinations', 'Salle d’examen', 'file-list-3-line']] : [publicLinks[0], publicLinks[2], publicLinks[1], publicLinks[4]]
   const active = studentWorkspace ? '/student' : pathname === '/' && hash === '#demo' ? '/#demo' : pathname
   const sectionTitle = activeWorkspaceTitle(pathname)
   const width = studentWorkspace ? contentWidth : home ? homeWidth : pathname === '/pricing' ? pricingWidth : siteWidth

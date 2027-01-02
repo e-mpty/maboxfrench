@@ -140,9 +140,9 @@ export function Workspace({ role }: { role: Role }) {
     document.body.style.overflow = 'hidden'
     return () => { document.body.style.overflow = previousOverflow }
   }, [menuOpen])
-  return <main id="main" className={`${workspaceWidth} h-full print:h-auto ${studentWorkspace ? 'py-0' : adminWorkspace ? 'py-4 md:py-6 lg:py-3' : 'py-4 md:py-6'} wrap-anywhere`}>
+  return <main id="main" className={`${workspaceWidth} h-full print:h-auto ${studentWorkspace || adminWorkspace ? 'py-4 md:py-6 lg:py-3' : 'py-4 md:py-6'} wrap-anywhere`}>
     <h1 className="sr-only">{human(role)} dashboard</h1>
-    <div className={`grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] print:h-auto ${studentWorkspace ? 'lg:grid-cols-[250px_minmax(0,1fr)]' : 'border border-line lg:grid-cols-[240px_minmax(0,1fr)]'}`}>
+    <div className={`grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] print:h-auto border border-line lg:grid-cols-[240px_minmax(0,1fr)]`}>
       <button type="button" aria-expanded={menuOpen} aria-controls="workspace-menu" onClick={() => setExpandedSection(menuOpen ? null : section)} className="flex min-h-11 w-full items-center justify-between gap-2 border-b border-line bg-raised px-3 text-left text-sm hover:text-highlight lg:hidden">
         <span className="flex items-center gap-2"><span aria-hidden="true" className="flex h-4 w-5 flex-col justify-between"><span className={`h-0.5 w-5 origin-center rounded bg-current transition duration-300 ease-in-out motion-reduce:transition-none ${menuOpen ? 'translate-y-[7px] rotate-45' : ''}`} /><span className={`h-0.5 w-5 rounded bg-current transition duration-300 ease-in-out motion-reduce:transition-none ${menuOpen ? 'scale-x-0 opacity-0' : ''}`} /><span className={`h-0.5 w-5 origin-center rounded bg-current transition duration-300 ease-in-out motion-reduce:transition-none ${menuOpen ? '-translate-y-[7px] -rotate-45' : ''}`} /></span>Workspace menu</span>
       </button>
@@ -161,7 +161,7 @@ export function Workspace({ role }: { role: Role }) {
         </nav>
         <div className="mt-auto grid gap-2 border-t border-line pt-2">{(role === 'admin' || session?.mustChangePassword) && <Link to="/account/password" className={secondary}>Change password</Link>}<button className={danger} onClick={async () => { try { await api('/auth/logout', 'POST') } catch (e) { setLogoutError((e as Error).message); return } setSession(null); navigate('/login', { replace: true }) }}><span className="grid size-6 shrink-0 place-items-center"><Icon name="logout-box-r-line" /></span>Log out</button><Notice error={logoutError} /></div>
       </aside>
-      <div className={`min-h-0 min-w-0 overflow-y-auto overscroll-contain print:overflow-visible ${studentWorkspace ? 'mt-6 border border-line' : 'p-3 md:p-4'}`}>{adminWorkspace && ['overview', 'dashboard'].includes(section) && <GlobalSearch />}{section === 'teaching' && role !== 'student' ? <Suspense fallback={<Loading />}><Teaching admin={adminWorkspace} /></Suspense> : studentOverview ? <StudentOverview /> : studentLibrary ? <StudentLibrary /> : selected ? <div className={studentWorkspace ? 'p-3 md:p-4' : ''}><Collection key={`${role}:${section}`} role={role} section={section} title={selected[1]} endpoint={selected[2]} /></div> : <p>No workspace section matches this address.</p>}</div>
+      <div className={`min-h-0 min-w-0 overflow-y-auto overscroll-contain print:overflow-visible p-3 md:p-4`}>{adminWorkspace && ['overview', 'dashboard'].includes(section) && <GlobalSearch />}{section === 'teaching' && role !== 'student' ? <Suspense fallback={<Loading />}><Teaching admin={adminWorkspace} /></Suspense> : studentOverview ? <StudentOverview /> : studentLibrary ? <StudentLibrary /> : selected ? <Collection key={`${role}:${section}`} role={role} section={section} title={selected[1]} endpoint={selected[2]} /> : <p>No workspace section matches this address.</p>}</div>
     </div>
   </main>
 }
