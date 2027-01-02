@@ -156,12 +156,24 @@ export function Speaking() {
   </Page>
 }
 
-function Timer({ expiresAt }: { expiresAt: string }) {
+function Timer({ expiresAt, code }: { expiresAt: string; code?: string }) {
   const end = Date.parse(expiresAt)
   const [now, setNow] = useState(Date.now)
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer) }, [])
   const total = Math.max(0, Math.ceil((end - now) / 1000))
-  return <p className="flex items-center justify-center gap-2 px-3 py-2 text-center font-heading font-bold tabular-nums"><Asset file="24fc578bb778c79b.svg" className="size-6 [html[data-theme=mabox-light]_&]:invert" />{total ? `Temps restant : ${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}` : 'Le temps est écoulé'}</p>
+  const time = `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+  if (code) return (
+    <div className="sticky top-[var(--exam-nav-height,4rem)] z-30 min-w-0 justify-self-center py-2 print:static">
+      <div className="aura aura-dual aura-md isolate block rounded-none text-accent duration-4000 shadow-lg motion-reduce:animate-none">
+        <div role="timer" className="flex items-center gap-3 bg-panel px-4 py-2 text-ink sm:gap-4 sm:px-5">
+          <span className="border-r border-line pr-3 font-heading text-xl font-bold text-highlight sm:pr-4">{code === 'GRAMMAIRE' ? 'GR' : code}</span>
+          <span className="text-sm font-bold">{total ? 'Temps restant' : 'Le temps est écoulé'}</span>
+          <span className="font-heading text-2xl font-bold leading-tight tabular-nums">{time}</span>
+        </div>
+      </div>
+    </div>
+  )
+  return <p className="flex items-center justify-center gap-2 px-3 py-2 text-center font-heading font-bold tabular-nums"><Asset file="24fc578bb778c79b.svg" className="size-6 [html[data-theme=mabox-light]_&]:invert" />{total ? `Temps restant : ${time}` : 'Le temps est écoulé'}</p>
 }
 export function Lobby() {
   const { attemptId } = useParams()
@@ -484,7 +496,7 @@ export function Test() {
   return <Page centered title={examHeadings[code]} intro={paper?.title ?? (code === 'CO' ? 'Écoutez les annonces et répondez aux questions' : undefined)}>
     <div className="grid gap-4"><Notice error={issue} />
       {!paper ? <div className={`${panel} grid justify-items-start gap-3 p-5`}><p>Le chronomètre de l’épreuve démarre à la première ouverture de ce sujet.</p><button className={primary} disabled={busy} onClick={open}>{busy ? 'Ouverture…' : 'Ouvrir ou reprendre l’épreuve'}</button></div> : <>
-        {subject?.expiresAt && <Timer expiresAt={subject.expiresAt} />}
+        {subject?.expiresAt && <Timer expiresAt={subject.expiresAt} code={code} />}
         {code === 'CO' ? <ListeningQuiz paper={paper} answers={answers} onAnswer={answer} onSave={() => update(false)} onSubmit={() => update(true)} busy={busy} expired={expired} /> : <>
         {paper.instructions && <p className="whitespace-pre-wrap text-muted">{paper.instructions}</p>}
         {expired && <Notice error="Le temps est écoulé. Retournez à la salle d’examen pour vérifier l’état de votre tentative." />}

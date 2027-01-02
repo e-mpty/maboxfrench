@@ -160,6 +160,20 @@ export function Shell() {
   })
   const light = theme === 'light' || (theme === null && pathname === '/pricing' && tablet)
   const examRoom = pathname.startsWith('/student/exam/')
+  const navRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const nav = navRef.current
+    if (!examRoom || !nav) return
+    const root = document.documentElement
+    const observer = new ResizeObserver(() => {
+      root.style.setProperty('--exam-nav-height', `${nav.offsetHeight}px`)
+    })
+    observer.observe(nav)
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty('--exam-nav-height')
+    }
+  }, [examRoom])
   const studentWorkspace = session?.role === 'student' && workspace && !examRoom
   const authPage = /^\/(login|forgot-password|reset-password|account\/password)$/.test(pathname)
   const showFooter = !workspace && !authPage
@@ -205,7 +219,7 @@ export function Shell() {
   }
   return <MotionConfig reducedMotion="user">
     <a className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-canvas focus:p-3" href="#main">{examRoom ? 'Passer au contenu' : tr('Skip to content', language)}</a>
-    <header className="sticky top-0 z-40 bg-canvas text-ink print:static"><div className={width}><div className="relative flex min-h-12 flex-wrap items-center justify-between gap-x-2 border-b border-line pb-1 pt-2">
+    <header ref={navRef} className="sticky top-0 z-40 bg-canvas text-ink print:static"><div className={width}><div className="relative flex min-h-12 flex-wrap items-center justify-between gap-x-2 border-b border-line pb-1 pt-2">
       <Link to="/" className="order-1 flex min-h-11 w-[30vw] max-w-[142px] sm:w-[142px] min-w-0 shrink-0 items-center" aria-label="Mabox French home"><Asset file={light ? '5577fc69cd033790.svg' : a.Maboxfrench11} alt="Mabox French" className="h-[27px] w-full object-contain object-left" /></Link>
       {sectionTitle && !examRoom ? <p aria-live="polite" className="order-3 w-full truncate px-2 text-center text-sm text-muted md:absolute md:left-1/2 md:top-1/2 md:order-none md:w-auto md:max-w-[40%] md:-translate-x-1/2 md:-translate-y-1/2">{tr(sectionTitle, language)}</p> : <div className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 md:block"><SiteNav links={desktopLinks} active={active} home={home} /></div>}
       <div className="order-2 ml-auto flex min-w-0 flex-1 items-center justify-end gap-1 md:max-w-[30%]">
