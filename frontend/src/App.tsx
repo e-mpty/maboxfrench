@@ -4,7 +4,8 @@ import { createBrowserRouter, Navigate, RouterProvider, useParams } from 'react-
 import { AccountForm, Protect } from './Account'
 import { restoreSession, type Role } from './api'
 import { About, Contact, Home, Pricing, Privacy, PublicResources, ResourceAccess, Shell } from './Home'
-import { Missing } from './ui'
+import { useLanguage } from './localization'
+import { Missing, panel, primary, secondary } from './ui'
 
 const Progression = lazy(() => import('./Dashboard').then(module => ({ default: module.Progression })))
 const StudentResult = lazy(() => import('./Dashboard').then(module => ({ default: module.StudentResult })))
@@ -21,8 +22,32 @@ function WorkspaceRoute({ role }: { role: Role }) {
   return section === 'resources' ? <ResourceAccess>{workspace}</ResourceAccess> : workspace
 }
 
+function PageLoadError() {
+  const fr = useLanguage() === 'fr'
+  return (
+    <main className="grid min-h-dvh place-items-center px-5 py-10 text-ink">
+      <section className={`${panel} w-full max-w-lg p-6 text-center sm:p-10`} aria-labelledby="page-error">
+        <p className="font-mono text-sm font-bold text-highlight">Mabox French</p>
+        <h1 id="page-error" className="mt-4 text-3xl">
+          {fr ? 'Impossible de charger cette page' : 'We couldn’t load this page'}
+        </h1>
+        <p className="mt-3 text-muted">
+          {fr ? 'Rechargez la page pour réessayer. Si le problème persiste, vérifiez votre connexion Internet.' : 'Reload the page to try again. If the problem continues, check your internet connection.'}
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <button type="button" className={primary} onClick={() => window.location.reload()}>
+            {fr ? 'Recharger la page' : 'Reload page'}
+          </button>
+          <a className={secondary} href={import.meta.env.BASE_URL}>{fr ? 'Retour à l’accueil' : 'Back to home'}</a>
+        </div>
+      </section>
+    </main>
+  )
+}
+
 const router = createBrowserRouter([{
   Component: Shell,
+  ErrorBoundary: PageLoadError,
   children: [
     { index: true, Component: Home },
     { path: 'pricing', Component: Pricing },

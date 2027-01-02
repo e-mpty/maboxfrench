@@ -12,6 +12,22 @@
 @font-face { font-family: "Space Mono:Bold"; src: url("https://static.figma.com/font/SpaceMono-Bold_2") format("woff2"); font-style: normal; font-weight: 700; font-display: swap; }
 @font-face { font-family: "Inter:Regular"; src: url("https://static.figma.com/font/Inter_1") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }
 
+/* Reserve space for the actual header and mobile navigation heights. */
+@media screen {
+  #root:has(#workspace-menu) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  #root:has(#workspace-menu) > * { flex-shrink: 0; }
+  #root > div:has(#workspace-menu) {
+    flex: 1 1 0%;
+    min-height: 0;
+  }
+}
+
 @keyframes page-arrive {
   from { opacity: .35; }
   to { opacity: 1; }
