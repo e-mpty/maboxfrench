@@ -149,7 +149,7 @@ export function validateSessionForSchedule(session, papers, template) {
     if (!paper.exercises.length || paper.exercises.some(exercise => !exercise.questions.length && !exercise.content)) errors.push({ field: `papers.${item.code}.exercises`, message: `${item.code} exercises must contain questions or exercise content` });
     for (const exercise of paper.exercises) for (const question of exercise.questions) {
       if (['single_choice', 'multiple_choice'].includes(question.type) && (!question.options.length || question.correctAnswer === undefined)) errors.push({ field: `papers.${item.code}.questions.${question.questionNumber}`, message: 'Scored choice questions require options and a correct answer' });
-      if (['CE', 'CO'].includes(item.code) && question.points > 0 && !['single_choice', 'multiple_choice'].includes(question.type)) errors.push({ field: `papers.${item.code}.questions.${question.questionNumber}`, message: 'Automatically scored CE and CO questions must be choice questions' });
+      if (['CE', 'CO'].includes(item.code) && !['single_choice', 'multiple_choice'].includes(question.type)) errors.push({ field: `papers.${item.code}.questions.${question.questionNumber}`, message: 'Automatically scored CE and CO questions must be choice questions' });
     }
     if (['CE', 'CO'].includes(item.code) && !isAutoGradable(paper)) errors.push({ field: `papers.${item.code}.questions`, message: `${item.code} requires scored choice questions with correct answers` });
   }

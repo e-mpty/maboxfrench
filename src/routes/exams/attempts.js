@@ -1,3 +1,4 @@
+import { studentResult, studentResults } from '../../services/student-results.js';
 ﻿import { requireOpenResult, writingContext } from '../../services/exam-assistance.js';
 import { addEstimates } from '../../services/nclc.js';
 import { Router } from 'express';
@@ -17,6 +18,17 @@ import { AUDIO_MIME_TYPES, audioResourceResponse, normalizeAudioMimeType, questi
 import { decryptCode, finalizeExpiredAttempt, generateSessionAccessCodes, gradeAutomaticallyIfConfigured, isAutoGradable, loadSessionForStudent, studentExamOutcome, syncAttemptStatus, updateResultForAttempt } from '../../services/exam-service.js';
 import { admin, teacher, levels, subjects, program, subjectCode, audioUploadMiddleware, audioUrl, audioMimeType, optionalDuration, optionalOrder, audioResourceFields, externalAudioInput, audit, page, subjectForPaper, safeAttempt, validateSessionAccessWindow, finalizeAttemptIfDue, loadEditableQuestionPaper, deleteAudioFileIfUnreferenced, removeIncompleteAudioUpload, availablePaperAccess, validateSessionForSchedule, templateErrors } from './support.js'
 const router = Router();
+
+// In-progress exam responses are never a result delivery channel.
+function studentAttempt(attempt) {
+  const value = safeAttempt(attempt);
+  for (const subject of value.subjects ?? []) {
+    delete subject.score;
+    delete subject.feedback;
+    for (const answer of subject.answers ?? []) delete answer.isCorrect;
+  }
+  return value;
+}
 router.post('/exam-sessions/:sessionId/enter', requireRoles('student'), async (req, res, next) => {
   try {
     const { code } = z.object({
@@ -28,22 +40,22 @@ router.post('/exam-sessions/:sessionId/enter', requireRoles('student'), async (r
     const accessCode = await ExamAccessCode.findOne({ examSession: session._id, student: req.user.id });
     if (!accessCode || accessCode.codeHash !== createHash('sha256').update(code).digest('hex')) throw new HttpError(403, 'INVALID_ACCESS_CODE', 'Access code is invalid');
     const existing = await ExamAttempt.findOne({ examSession: session._id, student: req.user.id });
-    if (existing) { await finalizeAttemptIfDue(existing); return res.json({ success: true, data: safeAttempt(existing) }); }
+    if (existing) { await finalizeAttemptIfDue(existing); return res.json({ success: true, data: studentAttempt(existing) }); }
     const now = new Date();
     if (accessCode.status !== 'active') throw new HttpError(403, 'ACCESS_CODE_USED', 'This access code has already been used');
     const snapshot = session.configurationSnapshot;
     const online = snapshot.papers.filter(paper => paper.subject !== 'EO');
     let attempt;
     try { attempt = await ExamAttempt.create({ student: req.user.id, examSession: session._id, testNumber: session.testNumber, accessCode: accessCode._id, status: 'in_progress', startedAt: now, expiresAt: new Date(now.getTime() + session.totalDurationMinutes * 60_000), subjects: online.map(paper => ({ code: paper.subject, paper: paper._id, status: 'not_started' })), templateSnapshot: snapshot.template, paperSnapshots: online }); }
-    catch (error) { if (error.code !== 11000) throw error; const raced = await ExamAttempt.findOne({ examSession: session._id, student: req.user.id }); if (!raced) throw error; return res.json({ success: true, data: safeAttempt(raced) }); }
+    catch (error) { if (error.code !== 11000) throw error; const raced = await ExamAttempt.findOne({ examSession: session._id, student: req.user.id }); if (!raced) throw error; return res.json({ success: true, data: studentAttempt(raced) }); }
     await ExamAccessCode.updateOne({ _id: accessCode._id, status: 'active' }, { $set: { status: 'used', usedAt: now } });
     await ExamSession.updateOne({ _id: session._id, status: { $in: ['scheduled', 'active', 'completed'] } }, { $set: { status: 'in_progress' } });
     await audit(req, 'exam_attempt.enter', 'exam_attempt', attempt.id);
-    res.status(201).json({ success: true, data: safeAttempt(attempt) });
+    res.status(201).json({ success: true, data: studentAttempt(attempt) });
   } catch (e) { next(e); }
 });
-router.get('/exam-attempts/:attemptId', requireRoles('student'), async (req, res, next) => { try { const attempt = await ExamAttempt.findById(req.params.attemptId); if (!attempt || String(attempt.student) !== req.user.id) throw new HttpError(404, 'NOT_FOUND', 'Examination attempt not found'); await finalizeAttemptIfDue(attempt); const session = await ExamSession.findById(attempt.examSession).select('oralExam'); res.json({ success: true, data: { ...safeAttempt(attempt), ...(session?.oralExam ? { oralExam: session.oralExam } : {}) } }); } catch (e) { next(e); } });
-router.post('/exam-attempts/:attemptId/reconnect', requireRoles('student'), async (req, res, next) => { try { const attempt = await ExamAttempt.findById(req.params.attemptId); if (!attempt || String(attempt.student) !== req.user.id) throw new HttpError(404, 'NOT_FOUND', 'Examination attempt not found'); await finalizeAttemptIfDue(attempt); if (attempt.expiresAt <= new Date()) throw new HttpError(410, 'ATTEMPT_EXPIRED', 'Examination attempt has expired'); res.json({ success: true, data: safeAttempt(attempt) }); } catch (e) { next(e); } });
+router.get('/exam-attempts/:attemptId', requireRoles('student'), async (req, res, next) => { try { const attempt = await ExamAttempt.findById(req.params.attemptId); if (!attempt || String(attempt.student) !== req.user.id) throw new HttpError(404, 'NOT_FOUND', 'Examination attempt not found'); await finalizeAttemptIfDue(attempt); const session = await ExamSession.findById(attempt.examSession).select('oralExam'); res.json({ success: true, data: { ...studentAttempt(attempt), ...(session?.oralExam ? { oralExam: session.oralExam } : {}) } }); } catch (e) { next(e); } });
+router.post('/exam-attempts/:attemptId/reconnect', requireRoles('student'), async (req, res, next) => { try { const attempt = await ExamAttempt.findById(req.params.attemptId); if (!attempt || String(attempt.student) !== req.user.id) throw new HttpError(404, 'NOT_FOUND', 'Examination attempt not found'); await finalizeAttemptIfDue(attempt); if (attempt.expiresAt <= new Date()) throw new HttpError(410, 'ATTEMPT_EXPIRED', 'Examination attempt has expired'); res.json({ success: true, data: studentAttempt(attempt) }); } catch (e) { next(e); } });
 router.post('/exam-attempts/:attemptId/subjects/:subject/open', requireRoles('student'), async (req, res, next) => {
   try {
     const attempt = await ExamAttempt.findById(req.params.attemptId);
@@ -110,7 +122,7 @@ router.post('/exam-attempts/:attemptId/subjects/:subject/open', requireRoles('st
     res.json({ success: true, data: { saved: true, savedAt: now } });
   } catch (e) { next(e); }
 });
-router.post('/exam-attempts/:attemptId/subjects/:subject/submit', requireRoles('student'), async (req, res, next) => { try { const attempt = await ExamAttempt.findById(req.params.attemptId); if (!attempt || String(attempt.student) !== req.user.id) throw new HttpError(404, 'NOT_FOUND', 'Examination attempt not found'); await finalizeAttemptIfDue(attempt); const subject = attempt.subjects.find(value => value.code === req.params.subject); if (!subject) throw new HttpError(404, 'NOT_FOUND', 'Subject is not part of this examination'); if (subject.status === 'submitted') return res.json({ success: true, data: { code: subject.code, status: subject.status, score: ['CE', 'CO'].includes(subject.code) ? undefined : subject.score } }); if (subject.status !== 'in_progress') throw new HttpError(409, 'SUBJECT_LOCKED', 'Subject is not open for submission'); subject.status = 'submitted'; subject.submissionType = 'student'; subject.submittedAt = new Date(); gradeAutomaticallyIfConfigured(attempt, subject); syncAttemptStatus(attempt); await attempt.save(); const session = await ExamSession.findById(attempt.examSession); await updateResultForAttempt(attempt, session); res.json({ success: true, data: { code: subject.code, status: subject.status, score: ['CE', 'CO'].includes(subject.code) ? undefined : subject.score } }); } catch (e) { next(e); } });
+router.post('/exam-attempts/:attemptId/subjects/:subject/submit', requireRoles('student'), async (req, res, next) => { try { const attempt = await ExamAttempt.findById(req.params.attemptId); if (!attempt || String(attempt.student) !== req.user.id) throw new HttpError(404, 'NOT_FOUND', 'Examination attempt not found'); await finalizeAttemptIfDue(attempt); const subject = attempt.subjects.find(value => value.code === req.params.subject); if (!subject) throw new HttpError(404, 'NOT_FOUND', 'Subject is not part of this examination'); if (subject.status === 'submitted') return res.json({ success: true, data: { code: subject.code, status: subject.status } }); if (subject.status !== 'in_progress') throw new HttpError(409, 'SUBJECT_LOCKED', 'Subject is not open for submission'); subject.status = 'submitted'; subject.submissionType = 'student'; subject.submittedAt = new Date(); gradeAutomaticallyIfConfigured(attempt, subject); syncAttemptStatus(attempt); await attempt.save(); const session = await ExamSession.findById(attempt.examSession); await updateResultForAttempt(attempt, session); res.json({ success: true, data: { code: subject.code, status: subject.status } }); } catch (e) { next(e); } });
 router.post('/exam-attempts/:attemptId/submit', requireRoles('student'), async (req, res, next) => { try { const attempt = await ExamAttempt.findById(req.params.attemptId); if (!attempt || String(attempt.student) !== req.user.id) throw new HttpError(404, 'NOT_FOUND', 'Examination attempt not found'); await finalizeAttemptIfDue(attempt); if (attempt.status !== 'in_progress') return res.json({ success: true, data: { status: attempt.status, submittedAt: attempt.submittedAt } }); for (const subject of attempt.subjects) if (subject.status === 'in_progress') { subject.status = 'submitted'; subject.submissionType = 'student'; subject.submittedAt = new Date(); gradeAutomaticallyIfConfigured(attempt, subject); } for (const subject of attempt.subjects) if (subject.status === 'not_started') { subject.status = 'incomplete'; gradeAutomaticallyIfConfigured(attempt, subject); } syncAttemptStatus(attempt); await attempt.save(); await updateResultForAttempt(attempt, await ExamSession.findById(attempt.examSession)); res.json({ success: true, data: { status: attempt.status, submittedAt: attempt.submittedAt } }); } catch (e) { next(e); } });
 
 router.get('/admin/exam-attempts', admin, async (req, res, next) => {
@@ -171,10 +183,61 @@ router.post('/admin/exam-attempts/:attemptId/grade', requireRoles('admin', 'teac
   await updateResultForAttempt(attempt, session);
   res.json({ success: true, data: { subject: body.subject, score: body.score, status: subject.status } });
 });
-router.get('/student/exam-results', requireRoles('student'), async (req, res, next) => { try { const items = await ExamResult.find({ student: req.user.id }); const visible = items.map(item => { const value = item.toObject(); if (value.status !== 'published') { value.subjects = value.subjects.filter(subject => subject.status === 'released' || subject.status === 'confirmed'); value.totalScore = undefined; } return value; }).filter(item => item.status === 'published' || item.subjects.length > 0); res.json({ success: true, data: visible }); } catch (e) { next(e); } });
-router.get('/student/exam-results/:resultId', requireRoles('student'), async (req, res, next) => { try { const item = await ExamResult.findOne({ _id: req.params.resultId, student: req.user.id }); if (!item) throw new HttpError(404, 'NOT_FOUND', 'Released examination result not found'); const value = item.toObject(); if (value.status !== 'published') { value.subjects = value.subjects.filter(subject => subject.status === 'released' || subject.status === 'confirmed'); value.totalScore = undefined; } if (value.status !== 'published' && value.subjects.length === 0) throw new HttpError(404, 'NOT_FOUND', 'Released examination result not found'); addEstimates(value); res.json({ success: true, data: value }); } catch (e) { next(e); } });
-router.patch('/admin/exam-results/:resultId', admin, async (req, res, next) => { try { const body = z.object({ subjects: z.array(z.object({ code: subjectCode, score: z.number().min(0).max(200), status: z.enum(['confirmed']) })).optional() }).strict().parse(req.body); const item = await ExamResult.findById(req.params.resultId); if (!item || item.status === 'published') throw new HttpError(404, 'NOT_FOUND', 'Editable examination result not found'); if (body.subjects) for (const patch of body.subjects) { const subject = item.subjects.find(value => value.code === patch.code); if (!subject) continue; if (patch.score > subject.maximumScore) throw new HttpError(422, 'INVALID_SCORE', `Score for ${subject.code} cannot exceed ${subject.maximumScore}`); subject.score = patch.score; subject.status = patch.status; subject.confirmedBy = req.user.id; subject.confirmedAt = new Date(); } item.totalScore = item.subjects.reduce((sum, subject) => sum + (subject.score ?? 0), 0); if (item.subjects.every(subject => subject.score !== undefined) && (!item.releaseAt || item.releaseAt <= new Date())) item.status = 'awaiting_confirmation'; await item.save(); await audit(req, 'exam_result.update', 'exam_result', item.id, { totalScore: item.totalScore }); res.json({ success: true, data: item }); } catch (e) { next(e); } });
-router.post('/admin/exam-results/:resultId/confirm', admin, async (req, res, next) => { try { const item = await ExamResult.findById(req.params.resultId); if (!item || item.subjects.some(subject => subject.score === undefined)) throw new HttpError(409, 'RESULT_INCOMPLETE', 'All required subject scores must be final before confirmation'); if (item.releaseAt && item.releaseAt > new Date()) throw new HttpError(409, 'RESULT_NOT_READY', 'This result cannot be confirmed before its release time'); item.status = 'confirmed'; item.confirmedBy = req.user.id; item.confirmedAt = new Date(); item.totalScore = item.subjects.reduce((sum, subject) => sum + subject.score, 0); await item.save(); await audit(req, 'exam_result.confirm', 'exam_result', item.id); res.json({ success: true, data: item }); } catch (e) { next(e); } });
+router.get('/student/exam-results', requireRoles('student'), async (req, res) => {
+  const results = await ExamResult.find({ student: req.user.id }).lean();
+  res.json({ success: true, data: studentResults(results) });
+});
+router.get('/student/exam-results/:resultId', requireRoles('student'), async (req, res) => {
+  const value = studentResult(await ExamResult.findOne({ _id: req.params.resultId, student: req.user.id }).lean());
+  if (!value) throw new HttpError(404, 'NOT_FOUND', 'Released examination result not found');
+  addEstimates(value);
+  res.json({ success: true, data: value });
+});
+router.patch('/admin/exam-results/:resultId', admin, async (req, res) => {
+  const body = z.object({
+    subjects: z.array(z.object({
+      code: subjectCode, score: z.number().min(0).max(200), status: z.literal('confirmed')
+    })).min(1)
+  }).strict().parse(req.body);
+  const item = await ExamResult.findById(req.params.resultId);
+  if (!item || item.status === 'published') throw new HttpError(404, 'NOT_FOUND', 'Editable examination result not found');
+  for (const patch of body.subjects) {
+    const subject = item.subjects.find(value => value.code === patch.code);
+    if (!subject) throw new HttpError(422, 'INVALID_SUBJECT', 'Subject is not part of this result');
+    if (patch.score > subject.maximumScore) throw new HttpError(422, 'INVALID_SCORE', 'Score for ' + patch.code + ' cannot exceed ' + subject.maximumScore);
+    subject.score = patch.score;
+    subject.status = patch.status;
+    subject.confirmedBy = req.user.id;
+    subject.confirmedAt = new Date();
+  }
+  item.requiresConfirmation = true;
+  item.confirmedBy = undefined;
+  item.confirmedAt = undefined;
+  item.releaseAt = undefined;
+  item.totalScore = item.subjects.reduce((sum, subject) => sum + (subject.score ?? 0), 0);
+  item.status = item.subjects.every(subject => Number.isFinite(subject.score)) ? 'awaiting_confirmation' : 'pending';
+  await item.save();
+  await audit(req, 'exam_result.update', 'exam_result', item.id, { totalScore: item.totalScore });
+  res.json({ success: true, data: item });
+});
+router.post('/admin/exam-results/:resultId/confirm', admin, async (req, res) => {
+  const item = await ExamResult.findById(req.params.resultId);
+  if (!item?.subjects.length || item.subjects.some(subject => !Number.isFinite(subject.score))) {
+    throw new HttpError(409, 'RESULT_INCOMPLETE', 'All required subject scores must be final before confirmation');
+  }
+  if (item.status === 'published') throw new HttpError(409, 'RESULT_FINAL', 'This result is already published');
+  item.status = 'confirmed';
+  item.confirmedBy = req.user.id;
+  item.confirmedAt = new Date();
+  item.releaseAt = undefined;
+  for (const subject of item.subjects) {
+    if (subject.status === 'awaiting_release') subject.status = 'released';
+  }
+  item.totalScore = item.subjects.reduce((sum, subject) => sum + subject.score, 0);
+  await item.save();
+  await audit(req, 'exam_result.confirm', 'exam_result', item.id);
+  res.json({ success: true, data: item });
+});
 router.post('/admin/exam-results/:resultId/publish', admin, async (req, res, next) => { try { const item = await ExamResult.findById(req.params.resultId); if (!item || item.status !== 'confirmed') throw new HttpError(409, 'RESULT_NOT_CONFIRMED', 'Confirm the result before publishing'); item.status = 'published'; item.publishedAt = new Date(); await item.save(); await audit(req, 'exam_result.publish', 'exam_result', item.id); res.json({ success: true, data: item }); } catch (e) { next(e); } });
 
 

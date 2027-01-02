@@ -1,3 +1,4 @@
+import { studentResults } from '../services/student-results.js';
 import { Router } from 'express';
 import { authenticateRequest, requireRoles } from '../middleware/authenticate.js';
 import { User } from '../models/user.js';
@@ -50,7 +51,7 @@ dashboardsRouter.get('/student/dashboard', requireRoles('student'), async (req, 
       if (assigned) sessions.push(assigned);
     }
     const spending = Object.fromEntries(spendingTotals.map(row => [row._id, row.totalAmount]));
-    const visibleResults = results.map(result => { if (result.status !== 'published') { result.subjects = result.subjects.filter(subject => ['released', 'confirmed'].includes(subject.status)); result.totalScore = undefined; } return result; }).filter(result => result.status === 'published' || result.subjects.length);
+    const visibleResults = studentResults(results);
     res.json({ success: true, data: { profile: student, enrollment, academicProgression: student?.academicHistory ?? [], financialSummary: { studentSpendingByCurrency: spending, records }, examinations: sessions, results: visibleResults, levelResults: combinePublishedTests(results), syllabus: syllabi, resources } });
   } catch (e) { next(e); }
 });
@@ -58,7 +59,10 @@ dashboardsRouter.get('/student/profile', requireRoles('student'), async (req, re
 dashboardsRouter.get('/student/academic-history', requireRoles('student'), async (req, res, next) => { try { const user = await User.findById(req.user.id).select('academicHistory'); const items = await Enrollment.find({ student: req.user.id }).populate('batch').sort({ startDate: -1 }); res.json({ success: true, data: items.length ? items : user.academicHistory }); } catch (e) { next(e); } });
 dashboardsRouter.get('/student/enrollments', requireRoles('student'), async (req, res, next) => { try { const items = await Enrollment.find({ student: req.user.id }).populate('batch').sort({ startDate: -1 }); res.json({ success: true, data: items }); } catch (e) { next(e); } });
 dashboardsRouter.get('/student/financial-records', requireRoles('student'), async (req, res, next) => { try { const items = await FinancialRecord.find({ student: req.user.id, type: 'revenue' }).select('-bill.storageKey').sort({ date: -1 }); res.json({ success: true, data: items }); } catch (e) { next(e); } });
-dashboardsRouter.get('/student/tests', requireRoles('student'), async (req, res, next) => { try { const results = await ExamResult.find({ student: req.user.id }); res.json({ success: true, data: results.map(result => ({ testNumber: result.testNumber, status: result.status, totalScore: result.status === 'published' ? result.totalScore : undefined, subjects: result.status === 'published' ? result.subjects : result.subjects.filter(subject => ['released', 'confirmed'].includes(subject.status)) })) }); } catch (e) { next(e); } });
+dashboardsRouter.get('/student/tests', requireRoles('student'), async (req, res) => {
+  const results = await ExamResult.find({ student: req.user.id }).lean();
+  res.json({ success: true, data: studentResults(results) });
+});
 dashboardsRouter.get('/student/level-result', requireRoles('student'), async (req, res, next) => { try { const results = await ExamResult.find({ student: req.user.id, status: 'published' }); res.json({ success: true, data: combinePublishedTests(results) }); } catch (e) { next(e); } });
 dashboardsRouter.get('/student/examinations', requireRoles('student'), async (req, res, next) => {
   try {

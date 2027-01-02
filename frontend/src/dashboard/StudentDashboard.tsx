@@ -319,7 +319,7 @@ export function StudentOverview() {
           return <motion.article key={number} initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: number * 0.04 }} className="grid content-start gap-3 border border-line p-3 sm:p-4">
             <header className="flex items-start justify-between gap-3 border-b border-line pb-2">
               <div><h3 className="font-heading text-5xl font-bold uppercase">Test{number}</h3><p className="text-2xl font-bold text-success">{currentLevel || (typeof result?.program === 'string' ? result.program : 'French')}</p></div>
-              <p className="font-heading text-5xl font-bold tabular-nums text-info">{result ? scoreOutOfTen(result.totalScore, result.maximumScore) : '—'}</p>
+              <p className="font-heading text-5xl font-bold tabular-nums text-info">{typeof result?.averageOutOfTen === 'number' ? <>{result.averageOutOfTen.toFixed(1)}<span className="text-xl"> / 10</span></> : '—'}</p>
             </header>
             {subjects.length ? <ul className="grid gap-2">{subjects.map((subject, index) => {
               const label = typeof subject.name === 'string' && subject.name.trim() ? subject.name : resultLabels[String(subject.code)] ?? human(String(subject.code ?? 'Subject'))
@@ -343,10 +343,10 @@ export function StudentResult() {
   return <Page title="Exam results" intro={data ? `${display(data.program)} · Test ${display(data.testNumber)}` : undefined}>
     <Link className={secondary} to="/student/results">Back to results</Link>
     <div className="mt-4 grid gap-5"><Notice error={error} />{loading && <Loading>Loading result…</Loading>}{error && <button className={`${secondary} justify-self-start`} onClick={() => setRevision(v => v + 1)}>Try again</button>}
-    {data && <><header className={`${panel} p-5`}><h2 className="text-2xl">Overall result</h2><p className="mt-1 text-muted">{human(String(data.status ?? ''))}</p><p className="mt-3 font-heading text-5xl font-bold">{typeof data.totalScore === 'number' ? data.totalScore : 'Pending'}</p></header>
+    {data && <><header className={`${panel} p-5`}><h2 className="text-2xl">Overall result</h2><p className="mt-3 font-heading text-5xl font-bold">{typeof data.totalScore === 'number' ? [data.totalScore, data.maximumScore].join(' / ') : 'Pending'}</p></header>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{subjects.map(subject => {
       const code = String(subject.code ?? '')
-      return <article key={code} className="grid gap-2 border border-line p-3"><p className="border-b border-line py-4 text-center font-heading text-6xl font-bold">{code === 'GRAMMAIRE' ? 'GR' : code}</p><h2 className="text-xl">{resultLabels[code] ?? code}</h2><p className="text-muted">{human(String(subject.status ?? ''))}</p><p className="bg-raised p-2 text-center font-heading font-bold">{typeof subject.score === 'number' ? `${subject.score}${typeof subject.maximumScore === 'number' ? ` / ${subject.maximumScore}` : ''}` : 'No score released'}</p>
+      return <article key={code} className="grid gap-2 border border-line p-3"><p className="border-b border-line py-4 text-center font-heading text-6xl font-bold">{code === 'GRAMMAIRE' ? 'GR' : code}</p><h2 className="text-xl">{resultLabels[code] ?? code}</h2><p className="bg-raised p-2 text-center font-heading font-bold">{typeof subject.score === 'number' ? `${subject.score}${typeof subject.maximumScore === 'number' ? ` / ${subject.maximumScore}` : ''}` : 'No score released'}</p>
         {code === 'EE' && typeof subject.feedback === 'string' && subject.feedback && <p className="whitespace-pre-line wrap-anywhere text-sm">{subject.feedback}</p>}
         {typeof subject.estimatedNclc === 'number' && <p className="text-sm text-muted">{fr ? 'Estimation NCLC' : 'Estimated NCLC'} {subject.estimatedNclc} · {fr ? 'Exercice uniquement, sans certification officielle TCF ou TEF.' : 'Practice only. No official TCF or TEF certification.'}</p>}
       </article>

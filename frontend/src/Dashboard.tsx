@@ -67,7 +67,7 @@ const workspaces = {
 const ignored = /^(?:_id|id|__v|createdAt|updatedAt|deletedAt|createdBy|updatedBy|reviewedBy|storageKey|checksumSha256|studentSpending|accessCodes|configurationSnapshot|templateSnapshot|paperSnapshots|correctAnswer|answers|accessCode|passwordHash|lastLoginAt)$/i
 const rawIdentifier = (value: unknown) => typeof value === 'string' && /^[a-f\d]{24}$/i.test(value)
 const hasUsefulDetail = (value: unknown): boolean => {
-  if (value == null || rawIdentifier(value)) return false
+  if (value == null || value === '' || rawIdentifier(value)) return false
   if (isItem(value)) return Object.entries(value).some(([key, nested]) => !ignored.test(key) && hasUsefulDetail(nested))
   if (Array.isArray(value)) return value.some(hasUsefulDetail)
   return true
@@ -268,7 +268,7 @@ function Collection({ role, section, title, endpoint }: { role: Role; section: s
             {section === 'testimonial-review' && <div className="grid min-w-0 gap-1">
               <p className="whitespace-pre-wrap wrap-anywhere">{String(item.content)}</p>
             </div>}
-            {detailsOpen && <div className="content-arrive border-t border-line pt-3">{section === 'attempts' ? <AttemptDetails item={record} /> : <Details item={record} />}</div>}
+            {detailsOpen && <div className="content-arrive border-t border-line pt-3"><RecordDetails section={section} item={record} /></div>}
             {section === 'attempts' && isItem(item.examSession) && <p className="text-sm text-muted">
               <strong>Test date:</strong> {display(item.examSession.accessOpensAt)}
             </p>}
@@ -289,6 +289,37 @@ function Collection({ role, section, title, endpoint }: { role: Role; section: s
   </section>
 }
 
+const detailFields: Record<string, string[]> = {
+  students: ['email', 'phone', 'currentLevel', 'currentBatch'],
+  teachers: ['email', 'phone'],
+  admins: ['email', 'phone'],
+  admissions: ['email', 'phone', 'requestedLevel', 'message'],
+  batches: ['teacher', 'level', 'startDate', 'endDate', 'description'],
+  enrollments: ['student', 'batch', 'startDate', 'endDate'],
+  'academic-history': ['level', 'batch', 'startDate', 'endDate'],
+  sessions: ['program', 'testNumber', 'accessOpensAt', 'accessClosesAt', 'timezone'],
+  examinations: ['program', 'testNumber', 'accessOpensAt', 'accessClosesAt', 'timezone'],
+  papers: ['subject', 'program', 'testNumber', 'durationMinutes', 'instructions'],
+  templates: ['program', 'version', 'description'],
+  finance: ['student', 'amount', 'currency', 'date', 'description'],
+  syllabus: ['level', 'description'],
+  resources: ['description', 'levels', 'visibility'],
+  audit: ['actor', 'action', 'resourceType', 'createdAt'],
+  'level-results': ['program', 'test1', 'test2', 'combinedScore', 'outcome'],
+}
+
+function RecordDetails({ section, item }: { section: string; item: Item }) {
+  if (section === 'attempts' || section === 'results') return <AttemptDetails item={item} />
+  const fields = detailFields[section] ?? Object.keys(item).filter(key =>
+    !ignored.test(key) && hasUsefulDetail(item[key]) && !isItem(item[key]) && !Array.isArray(item[key])
+  ).slice(0, 5)
+  const details = Object.fromEntries(fields.map(key => {
+    const value = item[key]
+    return [key, isItem(value) ? titleOf(value) : value]
+  }).filter(([, value]) => hasUsefulDetail(value)))
+  return <Details item={Object.keys(details).length ? details : { name: titleOf(item), status: item.status }} />
+}
+
 function AttemptDetails({ item }: { item: Item }) {
   const fr = useLanguage() === 'fr'
   const student = isItem(item.student) ? item.student : {}
@@ -296,7 +327,7 @@ function AttemptDetails({ item }: { item: Item }) {
   const scores = rowsOf(item.subjects).filter(subject => typeof subject.score === 'number')
   return <div className="grid gap-3 text-sm">
     <Details item={{
-      student: { firstName: student.firstName, lastName: student.lastName, email: student.email },
+      student: { name: [student.firstName, student.lastName].filter(Boolean).join(' '), email: student.email },
       examSession: { name: session.name, program: session.program, testNumber: session.testNumber, testDate: session.accessOpensAt },
     }} />
     {scores.length > 0 && <section>
@@ -304,7 +335,7 @@ function AttemptDetails({ item }: { item: Item }) {
       <dl className="flex flex-wrap gap-2">{scores.map(subject =>
         <div key={String(subject.code)} className="flex items-center gap-3 border border-line bg-raised px-3 py-2">
           <dt>{display(subject.code)}</dt>
-          <dd className="font-bold tabular-nums text-highlight">{display(subject.score)}</dd>
+          <dd className="font-bold tabular-nums text-highlight">{display(subject.score)}{typeof subject.maximumScore === 'number' && ' / ' + subject.maximumScore}</dd>
         </div>
       )}</dl>
     </section>}

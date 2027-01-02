@@ -26,6 +26,23 @@ vi.mock('../src/models/exam.js', () => ({
 const { autoGrade, decryptCode, finalizeExpiredAttempt, generateSessionAccessCodes, sanitizePaper } = await import('../src/services/exam-service.js');
 
 describe('examination scoring and student paper projection', () => {
+  it.each(['CE', 'CO'])('counts every %s question equally and rounds down to half marks', code => {
+    function score(right, count) {
+      const questions = Array.from({ length: count }, (_, i) => ({
+        _id: String(i), type: 'single_choice', correctAnswer: 'A', points: i === 0 ? 0 : i + 1
+      }));
+      const answers = questions.slice(0, right).map(q => ({ questionId: q._id, response: 'A' }));
+      const paper = { subject: code, exercises: [{ questions: questions.slice(0, 2) }, { questions: questions.slice(2) }] };
+      return autoGrade({ code, answers }, paper);
+    }
+    expect(score(30, 40)).toBe(18.5);
+    expect(score(1, 3)).toBe(8);
+    expect(score(2, 3)).toBe(16.5);
+    expect(score(1, 2)).toBe(12.5);
+    expect(score(0, 40)).toBe(0);
+    expect(score(39, 39)).toBe(25);
+  });
+
   it('uses proportional /25 scoring with two decimal places', () => {
     const paper = { exercises: [{ questions: Array.from({ length: 40 }, (_, index) => ({ _id: `q${index}`, points: 1, correctAnswer: 'yes' })) }] };
     const subject = { answers: Array.from({ length: 32 }, (_, index) => ({ questionId: `q${index}`, response: 'yes' })) };

@@ -56,24 +56,31 @@ function normalizeAnswer(value) {
   if (Array.isArray(value)) return value.map(String).sort();
   return String(value ?? '').trim();
 }
+const oneMarkPerQuestion = code => code === 'CE' || code === 'CO';
+
 export function autoGrade(subject, paper, maximumScore = 25) {
+  const equalMarks = oneMarkPerQuestion(subject.code ?? paper.subject);
   let total = 0; let correct = 0;
   const answers = new Map(subject.answers.map(answer => [String(answer.questionId), answer.response]));
   const correctness = new Map();
   for (const exercise of paper.exercises) for (const question of exercise.questions) {
-    if (question.points <= 0 || question.correctAnswer === undefined) continue;
-    total += question.points;
+    const points = equalMarks ? 1 : question.points;
+    if (points <= 0 || question.correctAnswer === undefined) continue;
+    total += points;
     const isCorrect = answers.has(String(question._id)) && JSON.stringify(normalizeAnswer(answers.get(String(question._id)))) === JSON.stringify(normalizeAnswer(question.correctAnswer));
     correctness.set(String(question._id), isCorrect);
-    if (isCorrect) correct += question.points;
+    if (isCorrect) correct += points;
   }
   for (const answer of subject.answers) answer.isCorrect = correctness.get(String(answer.questionId)) ?? false;
   if (!total) throw new HttpError(422, 'NO_SCORABLE_QUESTIONS', 'This paper has no scored answer keys');
+  // Use the raw count to avoid rounding up at a half-mark boundary.
+  if (equalMarks) return Math.floor(correct * 50 / total) / 2;
   return Math.floor((correct * maximumScore * 100 / total) + 0.5) / 100;
 }
 
 export function isAutoGradable(paper) {
-  const questions = (paper.exercises ?? []).flatMap(exercise => exercise.questions ?? []).filter(question => question.points > 0);
+  const questions = (paper?.exercises ?? []).flatMap(exercise => exercise.questions ?? [])
+    .filter(question => oneMarkPerQuestion(paper.subject) || question.points > 0);
   return questions.length > 0 && questions.every(question => ['single_choice', 'multiple_choice'].includes(question.type) && question.correctAnswer !== undefined);
 }
 
@@ -134,18 +141,6 @@ export function syncAttemptStatus(attempt) {
   attempt.submittedAt ??= new Date();
 }
 
-export async function releaseAutomaticResults(now = new Date()) {
-  const due = await ExamResult.find({ releaseAt: { $lte: now }, status: { $in: ['pending', 'awaiting_confirmation'] } });
-  let changed = 0;
-  for (const result of due) {
-    for (const subject of result.subjects) if (subject.gradingType === 'automatic' && subject.status === 'awaiting_release') subject.status = 'released';
-    result.totalScore = result.subjects.reduce((sum, subject) => sum + (subject.score ?? 0), 0);
-    if (result.subjects.every(subject => subject.score !== undefined)) result.status = 'awaiting_confirmation';
-    await result.save(); changed += 1;
-  }
-  return changed;
-}
-
 export async function loadSessionForStudent(sessionId, studentId) {
   const session = await ExamSession.findOne({ _id: sessionId, students: studentId }).populate('papers');
   if (!session) throw new HttpError(404, 'NOT_FOUND', 'Examination session not found');
@@ -162,22 +157,25 @@ export async function updateResultForAttempt(attempt, session) {
     const isAuto = gradingType === 'automatic';
     return { code: configured.code, maximumScore: configured.maximumScore ?? 25, score: subject?.score, feedback: subject?.feedback, gradingType: isAuto ? 'automatic' : 'manual', status: isAuto && subject?.score !== undefined ? 'awaiting_release' : subject?.status === 'graded' ? 'confirmed' : 'awaiting_grading' };
   });
-  const releaseAt = new Date(session.accessClosesAt.getTime() + 24 * 60 * 60_000);
   let result = await ExamResult.findOne({ student: attempt.student, examSession: session._id });
   if (!result) {
-    try { result = await ExamResult.create({ student: attempt.student, examSession: session._id, program: session.program, template: session.template, testNumber: session.testNumber, subjects: resultSubjects, status: 'pending', releaseAt }); }
+    try { result = await ExamResult.create({ requiresConfirmation: true, student: attempt.student, examSession: session._id, program: session.program, template: session.template, testNumber: session.testNumber, subjects: resultSubjects, status: 'pending' }); }
     catch (error) { if (error.code !== 11000) throw error; result = await ExamResult.findOne({ student: attempt.student, examSession: session._id }); }
   }
-  if (result.status === 'published') return;
+  if (['confirmed', 'published'].includes(result.status)) return;
   resultSubjects.forEach(next => {
     const current = result.subjects.find(subject => subject.code === next.code);
-    if (current && ['confirmed', 'released'].includes(current.status)) {
-      if (current.status === 'confirmed') next.score = current.score;
-      next.status = current.status;
+    if (current?.confirmedBy) {
+      // Explicit admin score edits take precedence over subsequent attempt synchronization.
+      Object.assign(next, { score: current.score, status: current.status,
+        confirmedBy: current.confirmedBy, confirmedAt: current.confirmedAt });
     }
   });
+  if (resultSubjects.some(next => result.subjects.find(s => s.code === next.code)?.score !== next.score)) {
+    result.requiresConfirmation = true;
+  }
   result.subjects = resultSubjects;
   result.totalScore = resultSubjects.reduce((sum, subject) => sum + (subject.score ?? 0), 0);
-  if (resultSubjects.every(subject => subject.score !== undefined) && (!result.releaseAt || result.releaseAt <= new Date())) result.status = 'awaiting_confirmation';
+  result.status = resultSubjects.every(subject => Number.isFinite(subject.score)) ? 'awaiting_confirmation' : 'pending';
   await result.save();
 }

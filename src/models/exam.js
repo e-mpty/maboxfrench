@@ -61,6 +61,11 @@ const paperSchema = new Schema({
   status: { type: String, enum: ['draft', 'published', 'archived'], default: 'draft', index: true },
   createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true }
 }, { timestamps: true, versionKey: false, strict: 'throw' });
+paperSchema.pre('validate', function () {
+  if (['CE', 'CO'].includes(this.subject)) {
+    for (const exercise of this.exercises) for (const question of exercise.questions) question.points = 1;
+  }
+});
 paperSchema.index({ program: 1, testNumber: 1, subject: 1, version: 1 });
 
 const sessionSchema = new Schema({
@@ -115,6 +120,7 @@ const attemptSchema = new Schema({
 attemptSchema.index({ examSession: 1, student: 1 }, { unique: true });
 
 const resultSchema = new Schema({
+  requiresConfirmation: Boolean,
   student: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   examSession: { type: Schema.Types.ObjectId, ref: 'ExamSession', required: true },
   program: { type: String, enum: programValues, required: true, index: true },
