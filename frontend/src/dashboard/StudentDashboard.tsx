@@ -203,7 +203,7 @@ function ExamStart({ exam }: { exam: Item }) {
   if (!Number.isFinite(start.getTime())) return null
   const date = start.toLocaleDateString(locale, { timeZone, day: 'numeric', month: 'short', year: 'numeric' }).toLowerCase()
   const time = start.toLocaleTimeString('en-US', { timeZone, hour: '2-digit', minute: '2-digit', hour12: true }).replace(/\s/g, '')
-  return <time dateTime={start.toISOString()} className="mt-1 whitespace-nowrap text-sm text-muted">{date} | {time}</time>
+  return <time dateTime={start.toISOString()} className="mt-1 text-sm text-muted">{date} | {time}</time>
 }
 
 export function StudentOverview() {
@@ -263,17 +263,17 @@ export function StudentOverview() {
     {loading && <Loading>Loading your dashboard…</Loading>}
     {error && <button className={`${secondary} justify-self-start`} onClick={() => setRevision(value => value + 1)}>Try again</button>}
     {data && <>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <motion.article initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="grid min-h-[111px] content-center border border-line bg-raised px-3 py-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1.2fr_1.2fr_1fr]">
+        <motion.article initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="grid min-h-[111px] min-w-0 grid-cols-1 content-center border border-line bg-raised px-3 py-2">
           <p className="truncate font-heading text-5xl font-bold tabular-nums">{spending ? currencyValue(spending[1], spending[0]) : '—'}</p>
           <p className="flex items-center gap-2 text-sm text-muted"><Asset file="5d42e8ebcd088b09.svg" className="size-6" />Spending</p>
         </motion.article>
-        <motion.article initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: 0.04 }} className="grid min-h-[111px] content-center border border-line bg-raised px-3 py-2">
+        <motion.article initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: 0.04 }} className="grid min-h-[111px] min-w-0 grid-cols-1 content-center border border-line bg-raised px-3 py-2">
           <p className="truncate font-heading text-5xl font-bold tabular-nums">{latestScore}</p>
           {latestResult && <p className="text-sm text-muted">{currentLevel || display(latestResult.program)} · {trendLabel}</p>}
           <Motivation />
         </motion.article>
-        <Link to="/student/examinations" className="grid min-h-[111px] content-center border border-line px-3 py-2 text-center hover:border-highlight sm:col-span-2">
+        <Link to="/student/examinations" className="grid min-h-[111px] min-w-0 grid-cols-1 content-center border border-line px-3 py-2 text-center hover:border-highlight">
           <p className="text-sm text-muted">Next test</p>
           {nextExam ? <>
             <p className="font-heading text-xl font-bold text-highlight">{display(nextExam.program)} · TEST{display(nextExam.testNumber)}</p>
