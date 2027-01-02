@@ -1,4 +1,5 @@
-﻿import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+﻿import { marketingItems } from './marketing/navigation'
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, Outlet, ScrollRestoration, useLocation, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { useAuthReady, useSession } from './Account'
@@ -287,6 +288,8 @@ function activeWorkspaceTitle(pathname: string) {
     const labels: Record<string, string> = { students: 'Classes / My students', progression: 'Classes / Student progression', resources: 'Resources', syllabus: 'Resources / Syllabus' }
     return labels[section] ?? 'Dashboard'
   }
+  const marketing = marketingItems.find(([key])=>key === section)
+  if (marketing) return 'Marketing / ' + tr(marketing[1])
   const accountLabels: Record<string, string> = { students: 'Students', teachers: 'Teachers', admins: 'Admins', admissions: 'Admissions', batches: 'Batches', enrollments: 'Enrollment' }
   if (section in accountLabels) return `Accounts / ${accountLabels[section]}`
   const labels: Record<string, string> = {

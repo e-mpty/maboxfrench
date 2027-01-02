@@ -15,6 +15,8 @@ import { Editor, createActions, rowActions, type Action } from './dashboard/Edit
 import { Download, PaymentBillDownload, PaymentBillUpload, StudentLibrary, StudentOverview, currencyValue } from './dashboard/StudentDashboard'
 export { StudentResult } from './dashboard/StudentDashboard'
 export { display, human, useData } from './dashboard/shared'
+import { marketingItems } from './marketing/navigation'
+const Marketing = lazy(() => import('./marketing/Marketing'))
 const Teaching = lazy(() => import('./dashboard/Teaching'))
 const workspaces = {
   student: [
@@ -62,6 +64,7 @@ const workspaces = {
     ['website-videos', 'Videos', '/admin/website-content/videos', 'video-line'],
     ['website-announcements', 'Announcements', '/admin/website-content/announcements', 'notification-3-line'],
     ['website-resources', 'Public resources', '/admin/website-content/resources', 'folder-open-line'],
+    ...marketingItems,
   ],
 }
 const ignored = /^(?:_id|id|__v|createdAt|updatedAt|deletedAt|createdBy|updatedBy|reviewedBy|storageKey|checksumSha256|studentSpending|accessCodes|configurationSnapshot|templateSnapshot|paperSnapshots|correctAnswer|answers|accessCode|passwordHash|lastLoginAt)$/i
@@ -106,6 +109,7 @@ const menuGroups: Record<Role, { title: string; icon: string; keys: string[] }[]
     { title: 'Learning', icon: 'book-open-line', keys: ['teaching', 'syllabus', 'resources'] },
     { title: 'Exams', icon: 'file-list-3-line', keys: ['templates', 'papers', 'sessions', 'attempts', 'results'] },
     { title: 'Operations', icon: 'settings-3-line', keys: ['finance', 'audit'] },
+    { title: 'Marketing', icon: 'megaphone-line', keys: marketingItems.map(([key])=>key) },
     { title: 'Website Management', icon: 'global-line', keys: ['website-pricing', 'website-social', 'website-contacts', 'testimonial-review', 'website-testimonials', 'website-videos', 'website-announcements', 'website-resources'] },
   ],
   student: [
@@ -161,7 +165,7 @@ export function Workspace({ role }: { role: Role }) {
         </nav>
         <div className="mt-auto grid gap-2 border-t border-line pt-2">{(role === 'admin' || session?.mustChangePassword) && <Link to="/account/password" className={secondary}>Change password</Link>}<button className={danger} onClick={async () => { try { await api('/auth/logout', 'POST') } catch (e) { setLogoutError((e as Error).message); return } setSession(null); navigate('/login', { replace: true }) }}><span className="grid size-6 shrink-0 place-items-center"><Icon name="logout-box-r-line" /></span>Log out</button><Notice error={logoutError} /></div>
       </aside>
-      <div className={`min-h-0 min-w-0 overflow-y-auto overscroll-contain print:overflow-visible p-3 md:p-4`}>{adminWorkspace && ['overview', 'dashboard'].includes(section) && <GlobalSearch />}{section === 'teaching' && role !== 'student' ? <Suspense fallback={<Loading />}><Teaching admin={adminWorkspace} /></Suspense> : studentOverview ? <StudentOverview /> : studentLibrary ? <StudentLibrary /> : selected ? <Collection key={`${role}:${section}`} role={role} section={section} title={selected[1]} endpoint={selected[2]} /> : <p>No workspace section matches this address.</p>}</div>
+      <div className={`min-h-0 min-w-0 overflow-y-auto overscroll-contain print:overflow-visible p-3 md:p-4`}>{adminWorkspace && ['overview', 'dashboard'].includes(section) && <GlobalSearch />}{adminWorkspace && session?.role === 'admin' && section.startsWith('marketing-') && selected ? <Suspense fallback={<Loading />}><Marketing page={section.slice(10)} /></Suspense> : section === 'teaching' && role !== 'student' ? <Suspense fallback={<Loading />}><Teaching admin={adminWorkspace} /></Suspense> : studentOverview ? <StudentOverview /> : studentLibrary ? <StudentLibrary /> : selected ? <Collection key={`${role}:${section}`} role={role} section={section} title={selected[1]} endpoint={selected[2]} /> : <p>No workspace section matches this address.</p>}</div>
     </div>
   </main>
 }

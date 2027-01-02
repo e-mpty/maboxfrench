@@ -76,12 +76,14 @@ function message(error: unknown) {
   }
   return error.response ? `The Mabox API returned HTTP ${error.response.status}.` : 'Could not reach the Mabox API. Check your connection and try again.'
 }
-export async function api<T>(path: string, method = 'GET', data?: unknown, publicRequest = false, binary = false): Promise<T> {
+export async function api<T>(path: string, method = 'GET', data?: unknown, publicRequest = false, binary = false, progress?: (percent: number) => void): Promise<T> {
   const initial = current
   const initialGeneration = generation
   const request = async (token?: string) => {
     const response = await http.request<Envelope<T>>({
       url: path, method, data,
+      ...(progress ? { onUploadProgress: (e: { loaded: number; total?: number }) => progress(Math.round(e.loaded * 100 / (e.total || e.loaded || 1))) } : {}),
+      ...(path.startsWith('/admin/marketing') ? { timeout: data instanceof FormData ? 300000 : 95000 } : {}),
       ...(binary ? { responseType: 'blob', timeout: 300000 } : {}),
       ...(data instanceof FormData && path.startsWith('/teaching/') ? { timeout: 300000 } : {}),
       ...(path.startsWith('/admin/exam-assistance/') || path.endsWith('/writing-review') ? { timeout: 115000 } : {}),
@@ -110,6 +112,9 @@ export async function api<T>(path: string, method = 'GET', data?: unknown, publi
         const next = await refreshing
         return await request(next.accessToken)
       } catch (refreshError) { throw new Error(message(refreshError)) }
+    }
+    if (binary && axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+      try { error.response.data = JSON.parse(await error.response.data.text()) } catch { /* keep status */ }
     }
     throw new Error(message(error))
   }

@@ -1,0 +1,57 @@
+name: mabox-marketing
+services:
+  n8n:
+    image: ${N8N_IMAGE:?Set a tested n8n image digest}
+    restart: unless-stopped
+    init: true
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports:
+      - "127.0.0.1:5678:5678"
+    volumes:
+      - state:/home/node/.n8n
+      - ./workflows.json:/opt/mabox/workflows.json:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=96m,mode=1777
+    cpus: 0.65
+    mem_limit: 1024m
+    pids_limit: 160
+    stop_grace_period: 90s
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Generate a dedicated n8n encryption key}
+      N8N_HOST: localhost
+      N8N_EDITOR_BASE_URL: http://localhost:5678/
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      N8N_SECURE_COOKIE: "true"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_TEMPLATES_ENABLED: "false"
+      N8N_PUBLIC_API_DISABLED: "true"
+      N8N_COMMUNITY_PACKAGES_ENABLED: "false"
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
+      N8N_SSRF_PROTECTION_ENABLED: "true"
+      N8N_CONCURRENCY_PRODUCTION_LIMIT: "3"
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+      EXECUTIONS_DATA_SAVE_ON_ERROR: none
+      EXECUTIONS_DATA_SAVE_ON_PROGRESS: "false"
+      EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS: "false"
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "24"
+      N8N_LOG_LEVEL: warn
+      GENERIC_TIMEZONE: UTC
+      TZ: UTC
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5678/healthz/readiness').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 90s
+    logging:
+      driver: local
+      options:
+        max-size: 5m
+        max-file: "3"
+volumes:
+  state:
+    name: mabox-marketing-state

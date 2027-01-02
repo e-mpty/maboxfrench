@@ -1,8 +1,10 @@
+import { marketingLabels } from './marketing/navigation'
 import { useSyncExternalStore } from 'react'
 
 export type Language = 'fr' | 'en'
 const key = 'mabox-language'
 const french: Record<string, string> = {
+  ...marketingLabels,
   'Approved': 'Approuvé',
   'Testimonial submissions': 'Témoignages reçus', 'Approve testimonial': 'Approuver le témoignage', 'Reject testimonial': 'Rejeter le témoignage',
   'Marking notes (admin only)': 'Consignes de correction (administration uniquement)',

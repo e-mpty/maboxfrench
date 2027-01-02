@@ -43,3 +43,7 @@ corepack pnpm build
 ## Production configuration still required
 
 Admin password recovery uses Resend. The configured sender is `info@maboxfrench.in`; reset links target `https://maboxfrench.in/reset-password` (the API adds the single-use token as a query parameter). Configure `RESEND_API_KEY` and `ACCESS_CODE_ENCRYPTION_SECRET` in the deployment secret store. The supplied CSV was inspected without exposing or copying its token; provide a valid key through the secret store, not source control. The sender domain must be verified in your Resend account. The full API surface is documented in `project.md` and `/api/docs`; production operation still requires live MongoDB replica-set and persistent server file storage configuration plus integration testing against those services.
+
+## Marketing and social publishing
+
+Sign in as an administrator and open Marketing. Manual drafts, previews, the media library and branded graphics work independently of AI or social accounts. Generation and external publishing are disabled by default. Read the [marketing operations guide](docs/marketing.md), [Meta account setup](docs/marketing-meta.md) and [private n8n setup](deploy/marketing/README.md) before connecting services. Never commit credentials or publish real test content without explicit authorization.

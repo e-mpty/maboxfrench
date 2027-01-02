@@ -1,3 +1,5 @@
+import { attribution } from './marketing/attribution.js';
+import { marketingRouter } from './marketing/router.js';
 import {teachingRouter} from './routes/teaching.js';
 import express from 'express';
 import helmet from 'helmet';
@@ -40,6 +42,8 @@ app.get('/api/openapi.json', (req, res) => res.json(openapi));
 app.use('/api/v1/teaching', teachingRouter);
 app.use('/api/v1/private-files', privateFilesRouter);
 app.use('/api/v1/auth', authRouter);
+app.use('/api/v1', marketingRouter);
+app.use('/api/v1', attribution);
 app.use('/api/v1', websiteRouter);
 app.use('/api/v1', instituteRouter);
 app.use('/api/v1/users', usersRouter);
