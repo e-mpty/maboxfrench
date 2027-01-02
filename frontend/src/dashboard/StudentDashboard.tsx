@@ -282,7 +282,7 @@ export function StudentOverview() {
         </Link>
       </div>
 
-      <div className="grid content-start gap-4">
+      <div className="grid grid-cols-1 content-start gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <motion.article initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28 }} className="grid min-h-[360px] content-start border border-line p-2 sm:p-3 xl:min-h-[508px]">
           <p className="mb-3 border border-accent py-2 text-center text-sm text-highlight">{courseType}</p>
           <h2 className="break-words text-center font-batch text-[clamp(3rem,8vw,6rem)] leading-none text-muted">{courseCode}</h2>
@@ -292,8 +292,8 @@ export function StudentOverview() {
           </div>
         </motion.article>
 
-        <div className="grid content-start gap-4">
-          <article className="grid gap-2 border border-line p-3 sm:p-4">
+        <div className="grid grid-cols-1 content-start gap-4">
+          <article className="grid grid-cols-1 gap-2 border border-line p-3 sm:p-4">
             <h3 className="text-sm">My current subscription</h3>
             <p className="truncate font-heading text-3xl font-bold">{enrollment && latestPayment && typeof latestPayment.amount === 'number' && typeof latestPayment.currency === 'string' ? currencyValue(latestPayment.amount, latestPayment.currency) : enrollment ? courseCode : 'No active subscription'}</p>
             {enrollment ? <>
